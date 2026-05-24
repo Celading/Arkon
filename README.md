@@ -69,7 +69,9 @@ Arkon/
 ├── fixtures/           # .ats 测试用例
 │   ├── ark-like/       # Ark-like 语体
 │   └── golden/         # Golden test 期望输出
-├── manual/md/          # 用户文档 (Markdown)
+├── manual/
+│   ├── md/             # 用户文档 (Markdown)
+│   └── skill/          # Agent skill (待添加)
 ├── docs/               # IR Schema 设计文档
 └── tools/              # 工具和遗留原型
 ```
