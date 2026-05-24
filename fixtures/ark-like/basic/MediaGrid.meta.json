@@ -1,0 +1,9 @@
+{
+  "name": "media-grid",
+  "family": "ark-like",
+  "category": "basic",
+  "description": "Grid with ForEach loop",
+  "features": ["Grid", "GridItem", "ForEach", "columnsTemplate", "rowsGap"],
+  "unsupported": [],
+  "approximations": []
+}

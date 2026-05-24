@@ -1,0 +1,9 @@
+{
+  "name": "conditional-render",
+  "family": "ark-like",
+  "category": "basic",
+  "description": "Conditional rendering with if/else",
+  "features": ["if/else", "boolean @Local", "template-literal"],
+  "unsupported": [],
+  "approximations": []
+}

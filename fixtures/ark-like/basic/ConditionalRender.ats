@@ -1,0 +1,18 @@
+@ComponentV2
+export struct ConditionalRender {
+  @Local isLoggedIn: boolean = false
+  @Local userName: string = 'Guest'
+
+  build() {
+    Column({ space: 16 }) {
+      if (this.isLoggedIn) {
+        Text(`Welcome, ${this.userName}!`)
+          .fontColor('#00AA00')
+      } else {
+        Text('Please log in')
+          .fontColor('#AA0000')
+      }
+    }
+    .padding(16)
+  }
+}

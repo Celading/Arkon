@@ -1,0 +1,21 @@
+@ComponentV2
+export struct BuilderExample {
+  @Local theme: string = 'dark'
+
+  @Builder
+  StyledButton(label: string, color: string = '#007AFF') {
+    Button(label)
+      .backgroundColor(color)
+      .borderRadius(8)
+      .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+  }
+
+  build() {
+    Column({ space: 12 }) {
+      this.StyledButton('Primary Action', '#007AFF')
+      this.StyledButton('Secondary Action', '#5856D6')
+      this.StyledButton('Destructive', '#FF3B30')
+    }
+    .padding(16)
+  }
+}

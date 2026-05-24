@@ -1,0 +1,9 @@
+{
+  "name": "counter",
+  "family": "ark-like",
+  "category": "basic",
+  "description": "Counter component with state and event handlers",
+  "features": ["@Local", "Button", "onClick", "template-literal", "Row"],
+  "unsupported": [],
+  "approximations": ["onClick handler body not fully represented"]
+}

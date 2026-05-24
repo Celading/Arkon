@@ -1,0 +1,9 @@
+{
+  "name": "builder-example",
+  "family": "ark-like",
+  "category": "basic",
+  "description": "Reusable @Builder with parameters",
+  "features": ["@Builder", "this.Builder()", "default parameters", "Button"],
+  "unsupported": [],
+  "approximations": []
+}

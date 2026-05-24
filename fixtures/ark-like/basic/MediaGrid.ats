@@ -1,0 +1,20 @@
+@ComponentV2
+export struct MediaGrid {
+  private items: string[] = ['Music', 'Video', 'Photo', 'Radio']
+
+  build() {
+    Grid() {
+      ForEach(this.items, (item: string, index: number) => {
+        GridItem() {
+          Column({ space: 8 }) {
+            Text(item)
+              .fontSize(14)
+          }
+        }
+      })
+    }
+    .columnsTemplate('repeat(2, 1fr)')
+    .rowsGap(12)
+    .padding(16)
+  }
+}

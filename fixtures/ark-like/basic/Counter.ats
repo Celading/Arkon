@@ -1,0 +1,20 @@
+@ComponentV2
+export struct Counter {
+  @Local count: number = 0
+
+  build() {
+    Column({ space: 12 }) {
+      Text(`Count: ${this.count}`)
+        .fontSize(24)
+      
+      Row({ space: 8 }) {
+        Button('Decrement')
+          .onClick(() => { this.count-- })
+        
+        Button('Increment')
+          .onClick(() => { this.count++ })
+      }
+    }
+    .padding(20)
+  }
+}

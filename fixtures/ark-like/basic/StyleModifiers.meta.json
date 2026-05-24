@@ -1,0 +1,9 @@
+{
+  "name": "style-modifiers",
+  "family": "ark-like",
+  "category": "basic",
+  "description": "Various style modifiers demonstration",
+  "features": ["linearGradient", "padding", "margin", "borderRadius", "opacity", "textAlign"],
+  "unsupported": [],
+  "approximations": []
+}

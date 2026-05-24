@@ -1,0 +1,97 @@
+{
+  "kind": "component",
+  "name": "HelloWorld",
+  "sourcePath": "fixtures/ark-like/basic/HelloWorld.ets",
+  "params": [],
+  "locals": [
+    {
+      "kind": "local",
+      "name": "message",
+      "typeName": "string",
+      "defaultValue": {
+        "kind": "literal",
+        "value": "Hello, Arkon!",
+        "literalType": "string"
+      }
+    }
+  ],
+  "events": [],
+  "builders": [],
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [
+      {
+        "kind": "arg",
+        "name": "space",
+        "value": {
+          "kind": "literal",
+          "value": 16,
+          "literalType": "number"
+        }
+      }
+    ],
+    "children": [
+      {
+        "kind": "text",
+        "content": {
+          "kind": "member",
+          "object": { "kind": "identifier", "name": "this" },
+          "property": "message"
+        },
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "fontColor",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "#333333",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "fontSize",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 18,
+                "literalType": "number"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "width",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "100%",
+            "literalType": "string"
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "padding",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 16,
+            "literalType": "number"
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {
+    "isExported": true,
+    "decorators": ["ComponentV2"]
+  }
+}

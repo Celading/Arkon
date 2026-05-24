@@ -1,0 +1,9 @@
+{
+  "name": "hello-world",
+  "family": "ark-like",
+  "category": "basic",
+  "description": "Simple component with local state and text output",
+  "features": ["Column", "Text", "@Local", "modifiers"],
+  "unsupported": [],
+  "approximations": []
+}

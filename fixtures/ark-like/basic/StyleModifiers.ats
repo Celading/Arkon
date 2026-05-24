@@ -1,0 +1,22 @@
+@ComponentV2
+export struct StyleModifiers {
+  build() {
+    Column({ space: 16 }) {
+      Text('Gradient Background')
+        .width('100%')
+        .height(100)
+        .linearGradient('linear-gradient(135deg, #667eea 0%, #764ba2 100%)')
+        .fontColor('#FFFFFF')
+        .textAlign('center')
+        .borderRadius(12)
+      
+      Text('Box Styling')
+        .padding({ top: 12, bottom: 12, left: 24, right: 24 })
+        .margin(8)
+        .backgroundColor('#F5F5F5')
+        .borderRadius(24)
+        .opacity(0.9)
+    }
+    .padding(20)
+  }
+}
