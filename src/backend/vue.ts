@@ -1,0 +1,512 @@
+import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ForEachIR, IfIR, BuilderIR } from '../ir/types.js';
+import { isStyleModifier, isEventModifier } from '../ir/types.js';
+import { globals, resolveGlobal } from '../ir/globals.js';
+
+export interface VueBackendOptions {
+  indent?: string;
+  useScriptSetup?: boolean;
+}
+
+export class VueBackend {
+  private readonly indent: string;
+  private readonly useScriptSetup: boolean;
+  private builders: Map<string, BuilderIR> = new Map();
+  private componentLocals: Map<string, unknown> = new Map();
+  private componentParams: Map<string, unknown> = new Map();
+  private usedRefs: Set<string> = new Set();
+  private usedComponents: Set<string> = new Set();
+
+  constructor(options?: VueBackendOptions) {
+    this.indent = options?.indent ?? '  ';
+    this.useScriptSetup = options?.useScriptSetup ?? true;
+  }
+
+  generate(component: ComponentIR): string {
+    this.builders = new Map();
+    this.componentLocals = new Map();
+    this.componentParams = new Map();
+    this.usedRefs = new Set();
+    this.usedComponents = new Set();
+
+    for (const builder of component.builders) {
+      this.builders.set(builder.name, builder);
+    }
+
+    for (const local of component.locals) {
+      if (local.defaultValue) {
+        this.componentLocals.set(local.name, this.evalExpr(local.defaultValue));
+      }
+    }
+
+    for (const param of component.params) {
+      if (param.defaultValue) {
+        this.componentParams.set(param.name, this.evalExpr(param.defaultValue));
+      }
+    }
+
+    const template = this.renderNode(component.build, 1);
+    const script = this.generateScript(component);
+
+    return `<template>
+${template}
+</template>
+
+<script ${this.useScriptSetup ? 'setup ' : ''}lang="ts">
+${script}
+</script>
+`;
+  }
+
+  private generateScript(component: ComponentIR): string {
+    const lines: string[] = [];
+
+    if (this.usedComponents.size > 0) {
+      const components = Array.from(this.usedComponents).sort();
+      lines.push(`import { ${components.join(', ')} } from './components';`);
+      lines.push('');
+    }
+
+    if (this.useScriptSetup) {
+      for (const local of component.locals) {
+        if (local.defaultValue) {
+          const value = this.exprToCode(local.defaultValue);
+          lines.push(`const ${local.name} = ref(${value});`);
+          this.usedRefs.add('ref');
+        } else {
+          lines.push(`const ${local.name} = ref();`);
+          this.usedRefs.add('ref');
+        }
+      }
+
+      for (const param of component.params) {
+        const propsDef = param.defaultValue
+          ? `default: ${this.exprToCode(param.defaultValue)}`
+          : '';
+        lines.push(`const props = defineProps<{ ${param.name}?: ${this.typeForParam(param.type)}${propsDef ? `, ${propsDef}` : ''} }>();`);
+      }
+    }
+
+    const imports: string[] = [];
+    if (this.usedRefs.has('ref')) {
+      imports.push('ref');
+    }
+    if (this.usedRefs.has('reactive')) {
+      imports.push('reactive');
+    }
+    if (this.usedRefs.has('computed')) {
+      imports.push('computed');
+    }
+    if (this.usedRefs.has('watch')) {
+      imports.push('watch');
+    }
+    if (this.usedRefs.has('onMounted')) {
+      imports.push('onMounted');
+    }
+
+    if (imports.length > 0) {
+      lines.unshift(`import { ${imports.join(', ')} } from 'vue';`);
+    }
+
+    return lines.join('\n');
+  }
+
+  private typeForParam(type: string | undefined): string {
+    switch (type) {
+      case 'string':
+        return 'string';
+      case 'number':
+        return 'number';
+      case 'boolean':
+        return 'boolean';
+      default:
+        return 'any';
+    }
+  }
+
+  private renderNode(node: NodeIR, depth: number): string {
+    switch (node.kind) {
+      case 'element':
+        return this.renderElement(node, depth);
+      case 'text':
+        return this.renderText(node, depth);
+      case 'fragment':
+        const children = node.children.map((child) => this.renderNode(child, depth));
+        return children.join('\n');
+      case 'builder-call':
+        return this.renderBuilderCall(node, depth);
+      case 'for-each':
+        return this.renderForEach(node, depth);
+      case 'if':
+        return this.renderIf(node, depth);
+      default:
+        return this.indentLine(`<!-- unsupported: ${(node as { kind: string }).kind} -->`, depth);
+    }
+  }
+
+  private renderElement(element: ElementIR, depth: number): string {
+    const tag = this.tagFor(element.name);
+    this.usedComponents.add(element.name);
+
+    const props = this.renderProps(element);
+    const children = element.children.map((child) => this.renderNode(child, depth + 1));
+
+    if (element.children.length === 0 && !this.hasChildren(element)) {
+      return this.indentLine(`<${tag}${props} />`, depth);
+    }
+
+    const lines: string[] = [];
+    lines.push(this.indentLine(`<${tag}${props}>`, depth));
+
+    if (this.hasTextContent(element)) {
+      const text = this.extractTextFromElement(element);
+      lines.push(this.indentLine(text, depth + 1));
+    }
+
+    lines.push(...children);
+    lines.push(this.indentLine(`</${tag}>`, depth));
+
+    return lines.join('\n');
+  }
+
+  private renderText(node: TextIR, depth: number): string {
+    return this.indentLine(node.text, depth);
+  }
+
+  private renderForEach(node: ForEachIR, depth: number): string {
+    const listExpr = this.exprToCode(node.list);
+    const tag = 'template';
+
+    const lines: string[] = [];
+    lines.push(this.indentLine(`<${tag} v-for="(${node.itemName}, index) in ${listExpr}" :key="index">`, depth));
+    lines.push(this.renderNode(node.body, depth + 1));
+    lines.push(this.indentLine(`</${tag}>`, depth));
+
+    return lines.join('\n');
+  }
+
+  private renderIf(node: IfIR, depth: number): string {
+    const lines: string[] = [];
+
+    for (let i = 0; i < node.branches.length; i++) {
+      const branch = node.branches[i];
+      const condExpr = this.exprToCode(branch.condition);
+
+      if (i === 0) {
+        lines.push(this.indentLine(`<template v-if="${condExpr}">`, depth));
+      } else {
+        lines.push(this.indentLine(`<template v-else-if="${condExpr}">`, depth));
+      }
+      lines.push(this.renderNode(branch.body, depth + 1));
+      lines.push(this.indentLine(`</template>`, depth));
+    }
+
+    if (node.elseBranch) {
+      lines.push(this.indentLine(`<template v-else>`, depth));
+      lines.push(this.renderNode(node.elseBranch, depth + 1));
+      lines.push(this.indentLine(`</template>`, depth));
+    }
+
+    return lines.join('\n');
+  }
+
+  private renderBuilderCall(node: import('../ir/types.js').BuilderCallIR, depth: number): string {
+    const builder = this.builders.get(node.builderName);
+    if (builder) {
+      return this.renderNode(builder.body, depth);
+    }
+    return this.indentLine(`<!-- Builder: ${node.builderName} -->`, depth);
+  }
+
+  private renderProps(element: ElementIR): string {
+    const props: string[] = [];
+    const styles: Record<string, string> = {};
+
+    for (const mod of element.modifiers) {
+      this.applyModifier(styles, props, mod);
+    }
+
+    if (Object.keys(styles).length > 0) {
+      const styleStr = Object.entries(styles)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('; ');
+      props.push(`style="${styleStr}"`);
+    }
+
+    if (props.length === 0) {
+      return '';
+    }
+    return ' ' + props.join(' ');
+  }
+
+  private applyModifier(
+    styles: Record<string, string>,
+    props: string[],
+    modifier: ModifierIR
+  ): void {
+    const value = modifier.args[0] ? this.evalExpr(modifier.args[0]) : undefined;
+
+    if (isStyleModifier(modifier.name)) {
+      switch (modifier.name) {
+        case 'width':
+          styles['width'] = this.cssLength(value);
+          break;
+        case 'height':
+          styles['height'] = this.cssLength(value);
+          break;
+        case 'padding':
+          styles['padding'] = this.cssBox(value);
+          break;
+        case 'margin':
+          styles['margin'] = this.cssBox(value);
+          break;
+        case 'backgroundColor':
+          styles['background-color'] = this.cssColor(value);
+          break;
+        case 'borderRadius':
+          styles['border-radius'] = this.cssRadius(value);
+          break;
+        case 'fontColor':
+          styles['color'] = this.cssColor(value);
+          break;
+        case 'fontSize':
+          styles['font-size'] = this.cssLength(value);
+          break;
+        case 'fontWeight':
+          styles['font-weight'] = String(value);
+          break;
+        case 'opacity':
+          styles['opacity'] = String(value);
+          break;
+        case 'flexGrow':
+          styles['flex-grow'] = String(value);
+          break;
+        case 'justifyContent':
+          styles['justify-content'] = this.cssJustify(value);
+          break;
+        case 'alignItems':
+          styles['align-items'] = this.cssAlign(value);
+          break;
+      }
+    }
+
+    if (isEventModifier(modifier.name)) {
+      const handler = this.exprToCode(modifier.args[0]);
+      switch (modifier.name) {
+        case 'onClick':
+          props.push(`@click="${handler}"`);
+          break;
+        case 'onAppear':
+          props.push(`@vue:mounted="${handler}"`);
+          this.usedRefs.add('onMounted');
+          break;
+      }
+    }
+  }
+
+  private tagFor(name: string): string {
+    const mapping: Record<string, string> = {
+      Column: 'div',
+      Row: 'div',
+      Flex: 'div',
+      Stack: 'div',
+      Scroll: 'div',
+      Grid: 'div',
+      List: 'div',
+      Text: 'span',
+      Button: 'button',
+      Image: 'img',
+      Divider: 'hr',
+      TextInput: 'input',
+      Toggle: 'input',
+      Slider: 'input',
+      Progress: 'progress',
+    };
+    return mapping[name] || 'div';
+  }
+
+  private hasChildren(element: ElementIR): boolean {
+    return element.children.length > 0 || this.hasTextContent(element);
+  }
+
+  private hasTextContent(element: ElementIR): boolean {
+    if (element.args.length > 0 && element.args[0]?.value) {
+      return true;
+    }
+    return false;
+  }
+
+  private extractTextFromElement(element: ElementIR): string {
+    if (element.args.length > 0 && element.args[0]?.value) {
+      const expr = element.args[0].value;
+      if (expr.kind === 'literal' && typeof expr.value === 'string') {
+        return expr.value;
+      }
+      return `{{ ${this.exprToCode(expr)} }}`;
+    }
+    return '';
+  }
+
+  private exprToCode(expr: ExprIR | undefined): string {
+    if (!expr) return 'undefined';
+
+    switch (expr.kind) {
+      case 'literal':
+        return JSON.stringify(expr.value);
+      case 'identifier':
+        return expr.name;
+      case 'member':
+        if (expr.object.kind === 'identifier' && expr.object.name === 'this') {
+          return expr.property;
+        }
+        return `${this.exprToCode(expr.object)}.${expr.property}`;
+      case 'template-literal':
+        return '`' + expr.parts
+          .map((part) => (typeof part === 'string' ? part : `\${${this.exprToCode(part)}}`))
+          .join('') + '`';
+      case 'conditional':
+        return `${this.exprToCode(expr.condition)} ? ${this.exprToCode(expr.consequent)} : ${this.exprToCode(expr.alternate)}`;
+      case 'binary':
+        return `(${this.exprToCode(expr.left)} ${expr.operator} ${this.exprToCode(expr.right)})`;
+      case 'call':
+        return `${this.exprToCode(expr.callee)}(${expr.args.map((a) => this.exprToCode(a)).join(', ')})`;
+      case 'array':
+        return `[${expr.elements.map((e) => this.exprToCode(e)).join(', ')}]`;
+      case 'object':
+        const props = expr.properties.map((p) => `${p.key}: ${this.exprToCode(p.value)}`).join(', ');
+        return `{ ${props} }`;
+      default:
+        return 'undefined';
+    }
+  }
+
+  private evalExpr(expr: ExprIR | undefined): unknown {
+    if (!expr) return undefined;
+
+    switch (expr.kind) {
+      case 'literal':
+        return expr.value;
+      case 'identifier':
+        const name = expr.name;
+        if (this.componentLocals.has(name)) {
+          return this.componentLocals.get(name);
+        }
+        if (this.componentParams.has(name)) {
+          return this.componentParams.get(name);
+        }
+        const globalValue = resolveGlobal(name);
+        if (globalValue !== undefined) {
+          return globalValue;
+        }
+        return name;
+      case 'member':
+        return this.evalMember(expr);
+      case 'array':
+        return expr.elements.map((e) => this.evalExpr(e));
+      case 'object':
+        const objResult: Record<string, unknown> = {};
+        for (const prop of expr.properties) {
+          objResult[prop.key] = this.evalExpr(prop.value);
+        }
+        return objResult;
+      default:
+        return undefined;
+    }
+  }
+
+  private evalMember(expr: import('../ir/types.js').MemberIR): unknown {
+    const objName = this.getIdentifierName(expr.object);
+
+    if (objName === 'this') {
+      if (this.componentLocals.has(expr.property)) {
+        return this.componentLocals.get(expr.property);
+      }
+      if (this.componentParams.has(expr.property)) {
+        return this.componentParams.get(expr.property);
+      }
+    }
+
+    if (objName === 'Style') {
+      return (globals.Style as Record<string, unknown>)[expr.property];
+    }
+
+    if (objName === 'Color') {
+      return globals.Color[expr.property];
+    }
+
+    const obj = this.evalExpr(expr.object);
+    if (typeof obj === 'object' && obj !== null && expr.property in obj) {
+      return (obj as Record<string, unknown>)[expr.property];
+    }
+    return `${String(obj)}.${expr.property}`;
+  }
+
+  private getIdentifierName(expr: ExprIR): string | null {
+    if (expr.kind === 'identifier') {
+      return expr.name;
+    }
+    return null;
+  }
+
+  private indentLine(text: string, depth: number): string {
+    return this.indent.repeat(depth) + text;
+  }
+
+  private cssLength(value: unknown): string {
+    if (typeof value === 'number') {
+      return `${value}px`;
+    }
+    return String(value);
+  }
+
+  private cssBox(value: unknown): string {
+    if (typeof value === 'number') {
+      return `${value}px`;
+    }
+    if (typeof value === 'string') {
+      return value;
+    }
+    return String(value);
+  }
+
+  private cssColor(value: unknown): string {
+    if (typeof value === 'string') {
+      return value;
+    }
+    return String(value);
+  }
+
+  private cssRadius(value: unknown): string {
+    if (typeof value === 'number') {
+      return `${value}px`;
+    }
+    return String(value);
+  }
+
+  private cssJustify(value: unknown): string {
+    const mapping: Record<string, string> = {
+      '1': 'flex-start',
+      '2': 'center',
+      '3': 'flex-end',
+      '4': 'space-between',
+      '5': 'space-around',
+      '6': 'space-evenly',
+    };
+    if (typeof value === 'string' || typeof value === 'number') {
+      return mapping[String(value)] || String(value);
+    }
+    return String(value);
+  }
+
+  private cssAlign(value: unknown): string {
+    const mapping: Record<string, string> = {
+      '1': 'flex-start',
+      '2': 'center',
+      '3': 'flex-end',
+      '4': 'stretch',
+    };
+    if (typeof value === 'string' || typeof value === 'number') {
+      return mapping[String(value)] || String(value);
+    }
+    return String(value);
+  }
+}
