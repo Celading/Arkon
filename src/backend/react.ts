@@ -187,7 +187,7 @@ ${body}
 
     if (Object.keys(styles).length > 0) {
       const styleStr = Object.entries(styles)
-        .map(([k, v]) => `${k}: ${v}`)
+        .map(([k, v]) => `${k}: ${this.formatStyleValue(v)}`)
         .join(', ');
       props.push(`style={{ ${styleStr} }}`);
     }
@@ -196,6 +196,22 @@ ${body}
       return '';
     }
     return ' ' + props.join(' ');
+  }
+
+  private formatStyleValue(value: string): string {
+    if (value.endsWith('px') || value.endsWith('%')) {
+      return `'${value}'`;
+    }
+    if (/^\d+(\.\d+)?$/.test(value)) {
+      return value;
+    }
+    if (/^#[0-9A-Fa-f]+$/.test(value)) {
+      return `'${value}'`;
+    }
+    if (/^(flex|center|stretch|space-between|space-around|space-evenly|flex-start|flex-end)$/.test(value)) {
+      return `'${value}'`;
+    }
+    return `'${value}'`;
   }
 
   private applyModifier(
