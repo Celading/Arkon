@@ -1,0 +1,540 @@
+import { Date2, Icons, Style } from 'hmdc'
+import { ThemeSelectorStyle } from './Cmd/Style'
+import curves from '@ohos.curves'
+import { TitleBar } from './Components/Title'
+import { DeviceSelector } from './DeviceSelector'
+import { FooterBar } from './Components/Footer'
+import { PlayerProtocolClient, PlayerSnapshot } from './Cmd/PlayerProtocol'
+
+class DeviceModal{
+
+}
+
+class IconStr{
+  public Icon:ResourceStr
+  public Name:string
+  public Command:string
+  constructor(
+    Icon:ResourceStr,
+    Name:string,
+    Command?:string
+  ) {
+    this.Icon = Icon
+    this.Name = Name
+    this.Command = Command?? ''
+  }
+}
+
+@ComponentV2
+export struct PlayerController {
+  @Local nowSelectedDevice: number = 0
+  @Local nowSelectedMedia: string = 'Server'
+  @Local isListShow: number = 0
+  @Local showSelector: boolean = false
+  @Monitor('nowSelectedDevice')
+  selectorListener(){
+    if (this.nowSelectedDevice <= -1) {
+      this.showSelector = true
+    } else {
+      this.showSelector = false
+      this.switchEndpointByIndex(this.nowSelectedDevice)
+    }
+  }
+
+  private IconButtonsSoundResource: IconStr[] = [
+    new IconStr(Icons.Star, 'Favorite'),
+    new IconStr(Icons.CD, 'CD'),
+    new IconStr(Icons.Server, 'Server'),
+    new IconStr(Icons.Radio, 'Internet Radio'),
+    new IconStr(Icons.USB, 'USB'),
+    new IconStr(Icons.AUX, 'Analogue 1'),
+    new IconStr(Icons.AUX, 'Analogue 2')
+  ]
+  private richEditorView: RichEditorController = new RichEditorController
+
+  @Builder
+  Button(ButtonMode=false, IconData:Resource, FontSize:number=18,Padding:number=12, bgClr:ResourceColor = Color.Transparent, bgMode:boolean = false){
+    if (ButtonMode){
+      Button(){
+        SymbolGlyph(IconData).fontColor([Style.ColorsBg2]).fontSize(FontSize).fontWeight(300).padding(Padding)
+          .backgroundColor(bgMode?bgClr:Color.Transparent).borderRadius(50)
+      }.backgroundColor(bgMode?Color.Transparent:bgClr).width(60).aspectRatio(1)
+    } else {
+      SymbolGlyph(IconData).fontColor([Style.ColorsBg2]).fontSize(FontSize).fontWeight(300).padding(Padding)
+        .backgroundColor(bgMode?Color.Transparent:bgClr).borderRadius(50)
+    }
+  }
+
+  @Builder
+  DashboardPage(){
+    Column({ space:16 }){
+      TitleBar({ TitleStr:'我的设备',LeftMenu:['playList'], RightMenu:['search', 'settings'] })
+        .padding({ left:16, right:16})
+      Grid(){
+        ForEach(this.IconButtonsSoundResource, (Item:IconStr,Index:number)=>{
+          GridItem(){
+            Button(){
+              Column({ space:6 }){
+                SymbolGlyph((Item.Icon as Resource)?? Icons.Error).fontColor([
+                  this.nowSelectedMedia===Item.Name?Style.ColorsText2:Style.ColorsBg2]).fontSize(22).fontWeight(300)
+                  .padding(12).borderRadius(50)
+                  .linearGradient(this.nowSelectedMedia===Item.Name?ThemeSelectorStyle.LinearDeviceCardOn():ThemeSelectorStyle.LinearDeviceCard2())
+                  //.backgroundColor(Style.ColorsText4)
+                Text(Item.Name).fontColor(Style.ColorsBg2).fontSize(10).fontWeight(500)
+              }}
+              .backgroundColor(Color.Transparent)
+          }
+        })
+      }
+      .rowsGap(16).columnsTemplate('repeat(auto-fit, 80)')
+      .padding({ left:16, right:16 })
+      Column(){
+        Tabs(){
+          this.TabsCon()
+        }.width('100%')
+      }.flexGrow(1).width('100%').padding(8)
+    }.width('100%')
+  }
+
+  @Builder
+  TabsCon(){
+    TabContent(){
+      Scroll(){
+        Column(){
+          ForEach(['Roon Radio', 'Classic FM', 'Radio Paradise 320k', 'KCRW 89.9 HD2 Eclectic 24'],(Item:string)=>{
+            Row(){
+              Image($r('app.media.ico_rectangle')).width(72).aspectRatio(1)
+              Text(Item).fontColor(Style.ColorsBg2)
+              this.Button(true, Icons.Normal)
+            }
+          })
+        }
+      }
+    }
+  }
+
+  @Builder
+  SelectorPage() {
+    DeviceSelector({ nowSelectedDevice:this.nowSelectedDevice,
+      SelectingDevice:(param:number)=>{ this.nowSelectedDevice = param }})
+  }
+
+  @Styles
+  LargeShow(){
+    .opacity(this.isListShow/100).visibility(this.isListShow>20?0:2)
+    .animation({ duration:660,curve: curves.springMotion(0.6, 0.9) })
+  }
+
+  @Local playingTitle:string = 'How'
+  @Local playingArtist:string = 'Eila Mai'
+  @Local playingAlbum:string = 'Heart On My Sleeve'
+  @Local playingSpec:string = 'FLAC 44.1kHz 16-bit'
+  @Local volumeValue:number = 0
+  @Local playingCurrentLength:number = 0
+  @Local playingDuration:number = 3*60+32
+  @Local streamMessage: string = ''
+  @Local endpointLabel: string = ''
+  @Local isDeviceOnline: boolean = false
+  @Local private dragStartListShow: number = 0
+  private readonly protocol: PlayerProtocolClient = new PlayerProtocolClient('192.168.6.53', 15081)
+  private readonly protocolHosts: string[] = ['192.168.6.53', '192.168.0.53']
+  private syncTimer: number = -1
+  private volumeCommitTimer: number = -1
+  private isSyncing: boolean = false
+  private isSendingVolume: boolean = false
+  private isSendingCommand: boolean = false
+
+  @Builder
+  Footer(){
+    Column(){
+      FooterBar({
+        playingTitle:this.playingTitle,
+        playingArtist:this.playingArtist,
+        playingAlbum:this.playingAlbum,
+        playingSpec:this.playingSpec,
+        isListShow:this.isListShow,
+        volumeValue:this.volumeValue,
+        playingCurrentLength:this.playingCurrentLength,
+        playingDuration:this.playingDuration,
+        PlayingValueCtrl:(param:number)=> this.onProgressChanged(param),
+        VolumeValueCtrl:(param:number)=> this.onVolumeChanged(param),
+        PlaybackCmdCtrl:(cmd:string)=>{ void this.handlePlaybackCommand(cmd) }
+      }).gesture(
+        PanGesture()
+          .onActionStart(() => {
+            this.dragStartListShow = this.isListShow
+          })
+          .onActionUpdate((e) => {
+            this.isListShow = this.calcListShowByOffset(e.offsetY)
+          })
+          .onActionEnd((e) => {
+            const FAST_SWIPE = 1200
+            const SNAP_POINT = 58
+
+            if (e.velocityY < -FAST_SWIPE) {
+              this.isListShow = 100
+              return
+            }
+            if (e.velocityY > FAST_SWIPE) {
+              this.isListShow = 0
+              return
+            }
+            this.isListShow = this.isListShow >= SNAP_POINT ? 100 : 0
+          })
+          .onActionCancel(() => {
+            this.isListShow = this.isListShow >= 58 ? 100 : 0
+          })
+      )
+    }.position({ left:0,bottom:-28 }).zIndex(1001)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
+    .backgroundColor(this.isListShow>65?Style.ColorsText3:Style.ColorsText2).width('100%').height(this.isListShow>10?this.isListShow*6:100)
+    .padding({ top:0,bottom:40 })
+    .borderRadius({ topLeft:this.isListShow>20?(this.isListShow/4):0,topRight:this.isListShow>20?(this.isListShow/4):0 })
+    .animation({ duration:660,curve: curves.springMotion(0.6, 0.9) })
+  }
+
+  build() {
+    RelativeContainer() {
+      this.DashboardPage()
+      this.Footer()
+    }.width('100%').height('100%')
+    .bindSheet(!!this.showSelector, this.SelectorPage(), {
+      backgroundColor: Style.ColorsText,
+      enableHoverMode:true,
+      /*transition: TransitionEffect.OPACITY.animation({ delay: 100, duration: 600, curve: Curve.Friction }).combine(
+        TransitionEffect.scale({ x: 1, y: 0.6 }).animation({ delay: 80, duration: 600, curve: Curve.Friction })
+      ),*/
+      shouldDismiss:(()=>{
+        if (this.nowSelectedDevice > -1) {
+          return
+        }
+      }),
+      onWillDisappear: (() => {
+        this.showSelector = false
+      })
+    })
+    .backgroundColor(Style.ColorsText2)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .onAppear(() => {
+      this.InitialData()
+      this.startSyncLoop()
+    })
+  }
+
+  aboutToDisappear(): void {
+    this.stopSyncLoop()
+  }
+
+  InitialData() {
+    this.isListShow = 100
+    this.endpointLabel = this.protocol.endpoint()
+    //this.nowSelectedDevice = -1
+  }
+
+  private clamp(v: number, min: number, max: number): number {
+    return Math.max(min, Math.min(max, v))
+  }
+
+  private calcListShowByOffset(offsetY: number): number {
+    // 约 320px 拖满 0~100
+    const DRAG_DISTANCE = 320
+    const raw = this.dragStartListShow - (offsetY / DRAG_DISTANCE) * 100
+
+    // 非线性边界阻尼（rubber band）
+    let eased = raw
+    if (raw < 0) {
+      eased = raw * 0.35
+    } else if (raw > 100) {
+      eased = 100 + (raw - 100) * 0.35
+    }
+
+    return this.clamp(eased, 0, 100)
+  }
+
+  private switchEndpointByIndex(index: number): void {
+    if (index < 0 || this.protocolHosts.length === 0) {
+      return
+    }
+    const mappedIndex = index % this.protocolHosts.length
+    this.protocol.setEndpoint(this.protocolHosts[mappedIndex], 15081)
+    this.endpointLabel = this.protocol.endpoint()
+    void this.syncWithDevice(true)
+  }
+
+  private startSyncLoop(): void {
+    this.stopSyncLoop()
+    void this.syncWithDevice(true)
+    this.syncTimer = setInterval(() => {
+      void this.syncWithDevice(false)
+    }, 2000)
+  }
+
+  private stopSyncLoop(): void {
+    if (this.syncTimer > -1) {
+      clearInterval(this.syncTimer)
+      this.syncTimer = -1
+    }
+    if (this.volumeCommitTimer > -1) {
+      clearTimeout(this.volumeCommitTimer)
+      this.volumeCommitTimer = -1
+    }
+  }
+
+  private async syncWithDevice(readVolume: boolean): Promise<void> {
+    if (this.isSyncing) {
+      return
+    }
+    this.isSyncing = true
+    try {
+      const snapshot: PlayerSnapshot | undefined = await this.protocol.getSnapshot(readVolume && !this.isSendingVolume)
+      if (!snapshot) {
+        this.isDeviceOnline = false
+        this.playingSpec = `Disconnected @ ${this.endpointLabel}`
+        return
+      }
+
+      this.isDeviceOnline = true
+      this.playingTitle = snapshot.title
+      this.playingArtist = snapshot.artist
+      this.playingAlbum = snapshot.album
+      this.nowSelectedMedia = this.mediaNameFromSource(snapshot.source)
+      this.playingDuration = snapshot.duration > 0 ? snapshot.duration : this.playingDuration
+      this.playingCurrentLength = snapshot.progress
+      this.streamMessage = snapshot.streamMessage
+      const baseSpec = snapshot.spec.length > 0 ? snapshot.spec : this.playingSpec
+      if (this.streamMessage.length > 0) {
+        this.playingSpec = `${baseSpec.length > 0 ? baseSpec : 'Streaming'} · ${this.streamMessage}`
+      } else {
+        this.playingSpec = baseSpec
+      }
+
+      if (snapshot.volume !== undefined && !this.isSendingVolume) {
+        this.volumeValue = this.clamp(Math.round(snapshot.volume), 0, 100)
+      }
+    } finally {
+      this.isSyncing = false
+    }
+  }
+
+  private mediaNameFromSource(source: string): string {
+    if (!source) {
+      return this.nowSelectedMedia
+    }
+    const lower = source.toLowerCase()
+    if (lower.includes('radio')) return 'Internet Radio'
+    if (lower.includes('usb')) return 'USB'
+    if (lower.includes('server')) return 'Server'
+    if (lower.includes('cd')) return 'CD'
+    if (lower.includes('analogue') || lower.includes('aux')) return 'Analogue 1'
+    return this.nowSelectedMedia
+  }
+
+  private onProgressChanged(param: number): void {
+    this.playingCurrentLength = this.clamp(Math.round(param), 0, 100)
+  }
+
+  private onVolumeChanged(param: number): void {
+    this.volumeValue = this.clamp(Math.round(param), 0, 100)
+    if (this.volumeCommitTimer > -1) {
+      clearTimeout(this.volumeCommitTimer)
+      this.volumeCommitTimer = -1
+    }
+    this.volumeCommitTimer = setTimeout(() => {
+      void this.commitVolume()
+    }, 160)
+  }
+
+  private async commitVolume(): Promise<void> {
+    if (this.isSendingVolume) {
+      return
+    }
+    this.isSendingVolume = true
+    try {
+      const ok = await this.protocol.setVolume(this.volumeValue)
+      if (!ok) {
+        this.isDeviceOnline = false
+      }
+    } finally {
+      this.isSendingVolume = false
+    }
+  }
+
+  private async handlePlaybackCommand(cmd: string): Promise<void> {
+    if (this.isSendingCommand) {
+      return
+    }
+    this.isSendingCommand = true
+    try {
+      let command = cmd
+      if (command === 'pause') {
+        command = 'playpause'
+      }
+      const sent = await this.protocol.sendNowPlayingCommand(command)
+      if (!sent && cmd === 'pause') {
+        await this.protocol.sendNowPlayingCommand('pause')
+      }
+      await this.syncWithDevice(true)
+    } finally {
+      this.isSendingCommand = false
+    }
+  }
+
+  onBackPress(): boolean | void {
+    if (this.showSelector === false) {
+      this.showSelector = true;
+      return true
+    }
+    return false
+  }
+}
+
+interface PlayerDeviceModal{
+  type: number
+  title: string
+  text: string
+}
+
+@ComponentV2
+export struct ButtonM{
+  @Param Title?:string = undefined
+  @Param Icon?:Resource = undefined
+  @Param IconMode:boolean = false
+  @Param NoneBackground:boolean = false
+  // Style
+  @Param Flex:number = 0
+  @Param Space:Length = 0
+  @Param StyleNum:number = 0
+  @Param bgColor?:ResourceColor = undefined
+  @Param textColor?:ResourceColor = undefined
+  @Param textSize:Length = 12
+  @Param iconSize:Length = 16
+  @Param paddingArr?:number[] = undefined//[16,16,2,2]
+  @Param marginArr?:number[] = undefined//[16,16,2,2]
+  // Event
+  @Local Onclick:boolean = false
+
+  private NormalPdAdd:Array<number> = [16,16,2,2]
+
+  @Builder
+  HorMode(){
+    Column({ space:this.Space }){
+      if (this.Title){
+        Text(this.Title).fontSize(this.textSize).fontColor(this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText)
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+      if (this.Icon && this.IconMode){
+        SymbolGlyph(this.Icon).fontSize(this.iconSize).padding(6).fontWeight(500).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      } else if (this.Icon){
+        SymbolGlyph(this.Icon).fontSize(this.textSize).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+    }.backgroundColor(this.bgColor?this.bgColor:this.StyleNum===0?Color.Transparent:Color.White).borderRadius(3)//.border(this.Onclick?Win2kStyle.brNormal2:Win2kStyle.brNormal)
+    .lightUpEffect(this.Onclick?0.8:1)
+    .padding(this.IconMode?4:this.paddingArr?Style.setPd(this.paddingArr[0],this.paddingArr[1],this.paddingArr[2],this.paddingArr[3]):
+    Style.setPd(16,16,8,8))
+    .animation({ duration:60 })
+    //.motionBlur({ radius: 5, anchor: { x: 0, y: 0 } })
+    .onHover((eHover)=>{ this.hoverEvent(eHover) })
+    .onTouch((eTouch)=>{ this.touchEvent(eTouch)})
+  }
+
+  @Builder
+  VerMode(){
+    Row({ space:this.Space }){
+      if (this.Title){
+        Text(this.Title).fontSize(this.textSize).fontColor(this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText)
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+      if (this.Icon && this.IconMode){
+        SymbolGlyph(this.Icon).fontSize(this.iconSize).padding(6).fontWeight(500).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      } else if (this.Icon){
+        SymbolGlyph(this.Icon).fontSize(this.textSize).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+    }.backgroundColor(this.bgColor?this.bgColor:this.StyleNum===0?Color.Transparent:Color.White).borderRadius(3)//.border(this.Onclick?Win2kStyle.brNormal2:Win2kStyle.brNormal)
+    .lightUpEffect(this.Onclick?0.8:1)
+    .padding(this.IconMode?4:this.paddingArr?Style.setPd(this.paddingArr[0],this.paddingArr[1],this.paddingArr[2],this.paddingArr[3]):
+    Style.setPd(16,16,8,8))
+    .animation({ duration:60 })
+    //.motionBlur({ radius: 5, anchor: { x: 0, y: 0 } })
+    .onHover((eHover)=>{ this.hoverEvent(eHover) })
+    .onTouch((eTouch)=>{ this.touchEvent(eTouch)})
+  }
+
+  @Builder
+  HorModeInn(){
+    Column({ space:this.Space }){
+      if (this.Icon && this.IconMode){
+        SymbolGlyph(this.Icon).fontSize(this.iconSize).padding(6).fontWeight(500).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      } else if (this.Icon){
+        SymbolGlyph(this.Icon).fontSize(this.textSize).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+      if (this.Title){
+        Text(this.Title).fontSize(this.textSize).fontColor(this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText)
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+    }.backgroundColor(this.bgColor?this.bgColor:this.StyleNum===0?Color.Transparent:Color.White).borderRadius(3)//.border(this.Onclick?Win2kStyle.brNormal2:Win2kStyle.brNormal)
+    .lightUpEffect(this.Onclick?0.8:1)
+    .padding(this.IconMode?4:this.paddingArr?Style.setPd(this.paddingArr[0],this.paddingArr[1],this.paddingArr[2],this.paddingArr[3]):
+    Style.setPd(16,16,8,8))
+    .animation({ duration:60 })
+    //.motionBlur({ radius: 5, anchor: { x: 0, y: 0 } })
+    .onHover((eHover)=>{ this.hoverEvent(eHover) })
+    .onTouch((eTouch)=>{ this.touchEvent(eTouch)})
+  }
+
+  @Builder
+  VerModeInn(){
+    Row({ space:this.Space }){
+      if (this.Icon && this.IconMode){
+        SymbolGlyph(this.Icon).fontSize(this.iconSize).padding(6).fontWeight(500).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      } else if (this.Icon){
+        SymbolGlyph(this.Icon).fontSize(this.textSize).fontColor([this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText])
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+      if (this.Title){
+        Text(this.Title).fontSize(this.textSize).fontColor(this.textColor !==undefined?this.textColor:this.bgColor?Style.ColorsBg:Style.ColorsText)
+          .margin(this.marginArr?Style.setPd(this.marginArr[0],this.marginArr[1],this.marginArr[2],this.marginArr[3]):0)
+      }
+    }.backgroundColor(this.bgColor?this.bgColor:this.StyleNum===0?Color.Transparent:Color.White).borderRadius(3)//.border(this.Onclick?Win2kStyle.brNormal2:Win2kStyle.brNormal)
+    .lightUpEffect(this.Onclick?0.8:1)
+    .padding(this.IconMode?4:this.paddingArr?Style.setPd(this.paddingArr[0],this.paddingArr[1],this.paddingArr[2],this.paddingArr[3]):
+    Style.setPd(16,16,8,8))
+    .animation({ duration:60 })
+    //.motionBlur({ radius: 5, anchor: { x: 0, y: 0 } })
+    .onHover((eHover)=>{ this.hoverEvent(eHover) })
+    .onTouch((eTouch)=>{ this.touchEvent(eTouch)})
+  }
+
+  build() {
+    if (this.Flex === 1){
+      this.VerMode()
+    } else if (this.Flex === 2){
+      this.VerModeInn()
+    } else if (this.Flex === 3){
+      this.HorModeInn()
+    } else {
+      this.HorMode()
+    }
+  }
+
+  hoverEvent(param:boolean){
+    if (param) {
+      this.Onclick = true
+    } else {
+      this.Onclick = false
+    }
+  }
+  touchEvent(param:TouchEvent){
+    if (param.type === 2) {
+      this.Onclick = true
+    } else {
+      this.Onclick = false
+    }
+  }
+}
