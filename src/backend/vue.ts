@@ -219,7 +219,7 @@ ${script}
 
   private renderProps(element: ElementIR): string {
     const props: string[] = [];
-    const styles: Record<string, string> = {};
+    const styles: Record<string, string> = this.baseStylesForElement(element);
 
     for (const mod of element.modifiers) {
       this.applyModifier(styles, props, mod);
@@ -236,6 +236,30 @@ ${script}
       return '';
     }
     return ' ' + props.join(' ');
+  }
+
+  private baseStylesForElement(element: ElementIR): Record<string, string> {
+    const styles: Record<string, string> = {};
+
+    for (const arg of element.args) {
+      if (arg.value.kind === 'object') {
+        for (const prop of arg.value.properties) {
+          if (prop.key === 'space') {
+            styles['gap'] = this.cssLength(this.evalExpr(prop.value));
+          }
+          if (prop.key === 'direction') {
+            const val = this.evalExpr(prop.value);
+            styles['flex-direction'] = val === 'Column' || val === '1' ? 'column' : 'row';
+          }
+        }
+      }
+    }
+
+    if (element.name === 'Flex') {
+      styles['display'] = 'flex';
+    }
+
+    return styles;
   }
 
   private applyModifier(
@@ -348,10 +372,12 @@ ${script}
   }
 
   private hasTextContent(element: ElementIR): boolean {
-    if (element.args.length > 0 && element.args[0]?.value) {
-      return true;
-    }
-    return false;
+    if (element.args.length === 0) return false;
+    const firstArg = element.args[0]?.value;
+    if (!firstArg) return false;
+    if (firstArg.kind === 'object') return false;
+    const textComponents = ['Text', 'Button', 'Span', 'ImageSpan', 'Marquee'];
+    return textComponents.includes(element.name);
   }
 
   private extractTextFromElement(element: ElementIR): string {
@@ -360,9 +386,22 @@ ${script}
       if (expr.kind === 'literal' && typeof expr.value === 'string') {
         return expr.value;
       }
+      if (expr.kind === 'template-literal') {
+        return this.renderTemplateLiteral(expr);
+      }
       return `{{ ${this.exprToCode(expr)} }}`;
     }
     return '';
+  }
+
+  private renderTemplateLiteral(expr: import('../ir/types.js').TemplateLiteralIR): string {
+    const parts = expr.parts.map((part) => {
+      if (typeof part === 'string') {
+        return part;
+      }
+      return `\${${this.exprToCode(part)}}`;
+    });
+    return `\`${parts.join('')}\``;
   }
 
   private exprToCode(expr: ExprIR | undefined): string {

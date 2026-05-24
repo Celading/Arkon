@@ -475,12 +475,16 @@ export class HtmlBackend {
     const styles: Record<string, string> = {};
     
     for (const arg of element.args) {
-      if (arg.name === 'space') {
-        styles['gap'] = this.cssLength(this.evalExpr(arg.value));
-      }
-      if (arg.name === 'direction') {
-        const val = this.evalExpr(arg.value);
-        styles['flex-direction'] = val === 'Column' || val === '1' ? 'column' : 'row';
+      if (arg.value.kind === 'object') {
+        for (const prop of arg.value.properties) {
+          if (prop.key === 'space') {
+            styles['gap'] = this.cssLength(this.evalExpr(prop.value));
+          }
+          if (prop.key === 'direction') {
+            const val = this.evalExpr(prop.value);
+            styles['flex-direction'] = val === 'Column' || val === '1' ? 'column' : 'row';
+          }
+        }
       }
     }
 

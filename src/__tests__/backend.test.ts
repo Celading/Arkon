@@ -188,7 +188,7 @@ describe('HtmlBackend', () => {
       const ir = component(
         'ColumnLayout',
         element('Column', {
-          args: [{ kind: 'arg', name: 'space', value: literal(16) }],
+          args: [{ kind: 'arg', value: { kind: 'object', properties: [{ key: 'space', value: literal(16) }] } }],
           children: [
             element('Text', { args: [{ kind: 'arg', value: literal('A') }] }),
             element('Text', { args: [{ kind: 'arg', value: literal('B') }] }),
