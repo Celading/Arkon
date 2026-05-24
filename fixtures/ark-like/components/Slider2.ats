@@ -1,0 +1,265 @@
+import { Date2, Style } from "hmdc"
+
+@ComponentV2
+export struct Slider2 {
+  @Param @Require value: number
+  @Param min: number = 0
+  @Param max: number = 100
+  @Param holdMs: number = 310
+  @Param barHeight: number = 6
+  @Param thumbSize: number = 14
+  @Param tipMode: number = 0 // 0: hidden, 1: percent, 2: time
+  @Param tipDuration: number = 0
+  @Param showTip: boolean = true
+  @Param trackColor: ResourceColor = Style.ColorsText3
+  @Param selectedColor: ResourceColor = Style.ColorsBg3
+  @Param tipBgColor: ResourceColor = Style.ColorsText3
+  @Param tipTextColor: ResourceColor = Style.ColorsBg2
+  @Event onChange: (value: number) => void
+
+  @Local private trackWidth: number = 1
+  @Local private downX: number = 0
+  @Local private currentX: number = 0
+  @Local private isPointerDown: boolean = false
+  @Local private isDragActive: boolean = false
+  @Local private tipVisible: boolean = false
+  @Local private tipValue: number = 0
+
+  private holdTimerId: number = -1
+  private tipTimerId: number = -1
+
+  aboutToDisappear(): void {
+    this.clearTimers()
+  }
+
+  build() {
+    Column({ space: 4 }) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Text(this.formatTip(this.tipValue))
+          .fontSize(10)
+          .fontColor(this.tipTextColor)
+          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+          .backgroundColor(this.tipBgColor)
+          .borderRadius(8)
+          .position({ x: this.tipLeft() })
+          .opacity(this.showTip && this.tipVisible ? 1 : 0)
+          .animation({ duration: 120 })
+      }
+      .height(24)
+      .visibility(this.showTip ? 0 : 2)
+
+      Stack({ alignContent: Alignment.TopStart }) {
+        Row()
+          .width('100%')
+          .height(this.barHeight)
+          .position({ y: this.trackTop() })
+          .borderRadius(this.barHeight / 2)
+          .backgroundColor(this.trackColor)
+
+        Row()
+          .width(`${this.ratio() * 100}%`)
+          .height(this.barHeight)
+          .position({ y: this.trackTop() })
+          .borderRadius(this.barHeight / 2)
+          .backgroundColor(this.selectedColor)
+
+        Row()
+          .width(this.thumbSize)
+          .height(this.thumbSize)
+          .position({ x: this.thumbLeft(), y: this.thumbTop() })
+          .borderRadius(this.thumbSize / 2)
+          .backgroundColor(this.selectedColor)
+      }
+      .width('100%')
+      .height(this.trackBoxHeight())
+      .onAreaChange((_, area) => {
+        const width = Number(area.width)
+        this.trackWidth = width > 1 ? width : 1
+      })
+      .onTouch((event: TouchEvent) => {
+        const x = this.pointX(event)
+        if (event.type === TouchType.Down) {
+          this.handleDown(x)
+        } else if (event.type === TouchType.Move) {
+          this.handleMove(x)
+        } else if (event.type === TouchType.Up) {
+          this.handleUp(x)
+        } else if (event.type === TouchType.Cancel) {
+          this.handleCancel()
+        }
+      })
+    }
+    .width('100%')
+  }
+
+  private handleDown(x: number): void {
+    this.clearHoldTimer()
+    this.clearTipTimer()
+    this.isPointerDown = true
+    this.downX = x
+    this.currentX = x
+    this.isDragActive = this.hitThumb(x)
+    this.tipValue = this.isDragActive ? this.value : this.valueFromX(x)
+    this.tipVisible = this.showTip
+
+    if (this.isDragActive) {
+      this.emitValue(this.valueFromX(x))
+      return
+    }
+
+    this.holdTimerId = setTimeout(() => {
+      this.holdTimerId = -1
+      if (!this.isPointerDown || this.isDragActive) {
+        return
+      }
+      this.isDragActive = true
+      this.emitValue(this.valueFromX(this.currentX))
+    }, this.holdMs)
+  }
+
+  private handleMove(x: number): void {
+    if (!this.isPointerDown) {
+      return
+    }
+    this.currentX = x
+    if (this.isDragActive) {
+      this.emitValue(this.valueFromX(x))
+      return
+    }
+    if (this.showTip) {
+      this.tipVisible = true
+      this.tipValue = this.valueFromX(this.downX)
+    }
+  }
+
+  private handleUp(x: number): void {
+    if (!this.isPointerDown) {
+      return
+    }
+    this.clearHoldTimer()
+
+    if (this.isDragActive) {
+      this.emitValue(this.valueFromX(x))
+    } else {
+      // 快速轻扫按下点生效，不跟随抬起点
+      this.emitValue(this.valueFromX(this.downX))
+    }
+
+    this.isPointerDown = false
+    this.isDragActive = false
+    this.tipVisible = this.showTip
+    this.delayHideTip(420)
+  }
+
+  private handleCancel(): void {
+    this.clearHoldTimer()
+    this.isPointerDown = false
+    this.isDragActive = false
+    this.delayHideTip(180)
+  }
+
+  private emitValue(v: number): void {
+    const rounded = Math.round(v)
+    this.tipValue = rounded
+    this.onChange(this.clamp(rounded, this.min, this.max))
+  }
+
+  private ratio(): number {
+    const span = Math.max(1, this.max - this.min)
+    return this.clamp((this.value - this.min) / span, 0, 1)
+  }
+
+  private valueFromX(x: number): number {
+    const usable = this.usableWidth()
+    const normalized = this.clamp((x - this.thumbSize / 2) / usable, 0, 1)
+    return this.min + normalized * (this.max - this.min)
+  }
+
+  private thumbCenterX(): number {
+    return this.thumbSize / 2 + this.ratio() * this.usableWidth()
+  }
+
+  private thumbLeft(): number {
+    return this.clamp(this.thumbCenterX() - this.thumbSize / 2, 0, Math.max(0, this.trackWidth - this.thumbSize))
+  }
+
+  private tipLeft(): number {
+    const bubbleWidth = 52
+    return this.clamp(this.thumbCenterX() - bubbleWidth / 2, 0, Math.max(0, this.trackWidth - bubbleWidth))
+  }
+
+  private trackBoxHeight(): number {
+    return Math.max(this.thumbSize, this.barHeight)
+  }
+
+  private trackTop(): number {
+    return (this.trackBoxHeight() - this.barHeight) / 2
+  }
+
+  private thumbTop(): number {
+    return (this.trackBoxHeight() - this.thumbSize) / 2
+  }
+
+  private usableWidth(): number {
+    return Math.max(1, this.trackWidth - this.thumbSize)
+  }
+
+  private hitThumb(x: number): boolean {
+    const hitRadius = Math.max(this.thumbSize, 18)
+    return Math.abs(x - this.thumbCenterX()) <= hitRadius
+  }
+
+  private pointX(event: TouchEvent): number {
+    if (event.changedTouches && event.changedTouches.length > 0) {
+      return Number(event.changedTouches[0].x)
+    }
+    if (event.touches && event.touches.length > 0) {
+      return Number(event.touches[0].x)
+    }
+    return this.currentX
+  }
+
+  private clamp(v: number, min: number, max: number): number {
+    return Math.max(min, Math.min(max, v))
+  }
+
+  private formatTip(value: number): string {
+    if (this.tipMode === 2) {
+      const seconds = Math.floor(this.clamp(value, this.min, this.max) / 100 * this.tipDuration)
+      return Date2.formatTime(seconds)
+    }
+    if (this.tipMode === 1) {
+      return `${Math.round(this.clamp(value, this.min, this.max))}%`
+    }
+    return ''
+  }
+
+  private delayHideTip(delayMs: number): void {
+    this.clearTipTimer()
+    this.tipTimerId = setTimeout(() => {
+      this.tipTimerId = -1
+      if (!this.isPointerDown) {
+        this.tipVisible = false
+      }
+    }, delayMs)
+  }
+
+  private clearHoldTimer(): void {
+    if (this.holdTimerId > -1) {
+      clearTimeout(this.holdTimerId)
+      this.holdTimerId = -1
+    }
+  }
+
+  private clearTipTimer(): void {
+    if (this.tipTimerId > -1) {
+      clearTimeout(this.tipTimerId)
+      this.tipTimerId = -1
+    }
+  }
+
+  private clearTimers(): void {
+    this.clearHoldTimer()
+    this.clearTipTimer()
+  }
+}

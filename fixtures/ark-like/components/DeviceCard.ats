@@ -1,0 +1,35 @@
+import { Icons, Style } from "hmdc"
+import { ThemeSelectorStyle } from "../Cmd/Style"
+
+@ComponentV2
+export struct DeviceCard{
+
+  build() {
+    Column(){
+      Column() {
+        Row() {
+          Text('Xiaoyi AISpeak 2').fontColor(Style.ColorsBg).fontSize(16)
+        }.padding({ top:10, bottom:10 })
+        Divider().backgroundColor(Style.ColorsBg3)
+        Column(){
+          Image($r('app.media.layered_image')).constraintSize({minHeight:130})
+        }
+      }.linearGradient(ThemeSelectorStyle.LinearDeviceCard())
+
+      Column(){
+        Row({ space:12 }){
+          Button({ type:0 }){ SymbolGlyph(Icons.Radio).fontColor([Style.ColorsBg]).fontSize(32).padding(12) }
+          .backgroundColor(Color.Transparent).borderRadius(0)
+          .linearGradient(Style.setLinearBg(Style.ColorsText3, Style.ColorsText4, 180))
+          Text('中国之声 FM90.0').fontColor(Style.ColorsBg).fontSize(16)
+        }.width('100%').padding(8)
+        Row(){
+          Button(){ SymbolGlyph(Icons.Speaker).fontColor([Style.ColorsBg]).fontSize(20).padding(10) }
+          .backgroundColor(Color.Transparent)
+          Slider().flexGrow(1)
+        }.width('100%').padding(8)
+      }
+    }.backgroundColor(ThemeSelectorStyle.ColorText2()).width('100%').borderRadius(6).clip(true)
+    .clickEffect({ level:3 })
+  }
+}
