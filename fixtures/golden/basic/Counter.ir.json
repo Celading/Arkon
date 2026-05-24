@@ -1,0 +1,196 @@
+{
+  "kind": "component",
+  "name": "Counter",
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [
+      {
+        "kind": "arg",
+        "value": {
+          "kind": "object",
+          "properties": [
+            {
+              "key": "space",
+              "value": {
+                "kind": "literal",
+                "value": 12,
+                "literalType": "number"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "children": [
+      {
+        "kind": "element",
+        "name": "Text",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "template-literal",
+              "parts": [
+                "Count: ",
+                {
+                  "kind": "member",
+                  "object": {
+                    "kind": "identifier",
+                    "name": "this"
+                  },
+                  "property": "count"
+                }
+              ]
+            }
+          }
+        ],
+        "children": [],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "fontSize",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 24,
+                "literalType": "number"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "element",
+        "name": "Row",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "object",
+              "properties": [
+                {
+                  "key": "space",
+                  "value": {
+                    "kind": "literal",
+                    "value": 8,
+                    "literalType": "number"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "children": [
+          {
+            "kind": "element",
+            "name": "Button",
+            "args": [
+              {
+                "kind": "arg",
+                "value": {
+                  "kind": "literal",
+                  "value": "Decrement",
+                  "literalType": "string"
+                }
+              }
+            ],
+            "children": [],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "onClick",
+                "args": [
+                  {
+                    "kind": "binary",
+                    "operator": ">",
+                    "left": {
+                      "kind": "literal",
+                      "value": "() =",
+                      "literalType": "string"
+                    },
+                    "right": {
+                      "kind": "object",
+                      "properties": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "name": "Button",
+            "args": [
+              {
+                "kind": "arg",
+                "value": {
+                  "kind": "literal",
+                  "value": "Increment",
+                  "literalType": "string"
+                }
+              }
+            ],
+            "children": [],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "onClick",
+                "args": [
+                  {
+                    "kind": "binary",
+                    "operator": ">",
+                    "left": {
+                      "kind": "literal",
+                      "value": "() =",
+                      "literalType": "string"
+                    },
+                    "right": {
+                      "kind": "object",
+                      "properties": []
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "modifiers": []
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "padding",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 20,
+            "literalType": "number"
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "Counter.ats",
+  "params": [],
+  "locals": [
+    {
+      "kind": "local",
+      "name": "count",
+      "defaultValue": {
+        "kind": "literal",
+        "value": 0,
+        "literalType": "number"
+      }
+    }
+  ],
+  "events": [],
+  "builders": [],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}

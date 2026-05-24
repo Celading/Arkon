@@ -1,0 +1,115 @@
+{
+  "kind": "component",
+  "name": "HelloWorld",
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [
+      {
+        "kind": "arg",
+        "value": {
+          "kind": "object",
+          "properties": [
+            {
+              "key": "space",
+              "value": {
+                "kind": "literal",
+                "value": 16,
+                "literalType": "number"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "children": [
+      {
+        "kind": "element",
+        "name": "Text",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "member",
+              "object": {
+                "kind": "identifier",
+                "name": "this"
+              },
+              "property": "message"
+            }
+          }
+        ],
+        "children": [],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "fontColor",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "#333333",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "fontSize",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 18,
+                "literalType": "number"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "width",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "100%",
+            "literalType": "string"
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "padding",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 16,
+            "literalType": "number"
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "HelloWorld.ats",
+  "params": [],
+  "locals": [
+    {
+      "kind": "local",
+      "name": "message",
+      "defaultValue": {
+        "kind": "literal",
+        "value": "Hello, Arkon!",
+        "literalType": "string"
+      }
+    }
+  ],
+  "events": [],
+  "builders": [],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}

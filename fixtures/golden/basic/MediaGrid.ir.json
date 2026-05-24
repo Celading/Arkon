@@ -1,0 +1,129 @@
+{
+  "kind": "component",
+  "name": "MediaGrid",
+  "build": {
+    "kind": "element",
+    "name": "Grid",
+    "args": [],
+    "children": [
+      {
+        "kind": "for-each",
+        "list": {
+          "kind": "member",
+          "object": {
+            "kind": "identifier",
+            "name": "this"
+          },
+          "property": "items"
+        },
+        "body": {
+          "kind": "element",
+          "name": "GridItem",
+          "args": [],
+          "children": [
+            {
+              "kind": "element",
+              "name": "Column",
+              "args": [
+                {
+                  "kind": "arg",
+                  "value": {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "space",
+                        "value": {
+                          "kind": "literal",
+                          "value": 8,
+                          "literalType": "number"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "kind": "element",
+                  "name": "Text",
+                  "args": [
+                    {
+                      "kind": "arg",
+                      "value": {
+                        "kind": "identifier",
+                        "name": "item"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "modifiers": [
+                    {
+                      "kind": "modifier",
+                      "name": "fontSize",
+                      "args": [
+                        {
+                          "kind": "literal",
+                          "value": 14,
+                          "literalType": "number"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "modifiers": []
+            }
+          ],
+          "modifiers": []
+        },
+        "itemName": "item"
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "columnsTemplate",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "repeat(2, 1fr)",
+            "literalType": "string"
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "rowsGap",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 12,
+            "literalType": "number"
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "padding",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 16,
+            "literalType": "number"
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "MediaGrid.ats",
+  "params": [],
+  "locals": [],
+  "events": [],
+  "builders": [],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "kind": "component",
+  "name": "ConditionalRender",
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [
+      {
+        "kind": "arg",
+        "value": {
+          "kind": "object",
+          "properties": [
+            {
+              "key": "space",
+              "value": {
+                "kind": "literal",
+                "value": 16,
+                "literalType": "number"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "children": [
+      {
+        "kind": "if",
+        "branches": [
+          {
+            "condition": {
+              "kind": "member",
+              "object": {
+                "kind": "identifier",
+                "name": "this"
+              },
+              "property": "isLoggedIn"
+            },
+            "body": {
+              "kind": "element",
+              "name": "Text",
+              "args": [
+                {
+                  "kind": "arg",
+                  "value": {
+                    "kind": "template-literal",
+                    "parts": [
+                      "Welcome, ",
+                      {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "this"
+                        },
+                        "property": "userName"
+                      },
+                      "!"
+                    ]
+                  }
+                }
+              ],
+              "children": [],
+              "modifiers": [
+                {
+                  "kind": "modifier",
+                  "name": "fontColor",
+                  "args": [
+                    {
+                      "kind": "literal",
+                      "value": "#00AA00",
+                      "literalType": "string"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "elseBranch": {
+          "kind": "element",
+          "name": "Text",
+          "args": [
+            {
+              "kind": "arg",
+              "value": {
+                "kind": "literal",
+                "value": "Please log in",
+                "literalType": "string"
+              }
+            }
+          ],
+          "children": [],
+          "modifiers": [
+            {
+              "kind": "modifier",
+              "name": "fontColor",
+              "args": [
+                {
+                  "kind": "literal",
+                  "value": "#AA0000",
+                  "literalType": "string"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "padding",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 16,
+            "literalType": "number"
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "ConditionalRender.ats",
+  "params": [],
+  "locals": [
+    {
+      "kind": "local",
+      "name": "isLoggedIn",
+      "defaultValue": {
+        "kind": "literal",
+        "value": false,
+        "literalType": "boolean"
+      }
+    },
+    {
+      "kind": "local",
+      "name": "userName",
+      "defaultValue": {
+        "kind": "literal",
+        "value": "Guest",
+        "literalType": "string"
+      }
+    }
+  ],
+  "events": [],
+  "builders": [],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}

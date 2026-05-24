@@ -1,0 +1,218 @@
+{
+  "kind": "component",
+  "name": "BuilderExample",
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [
+      {
+        "kind": "arg",
+        "value": {
+          "kind": "object",
+          "properties": [
+            {
+              "key": "space",
+              "value": {
+                "kind": "literal",
+                "value": 12,
+                "literalType": "number"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "children": [
+      {
+        "kind": "builder-call",
+        "builderName": "StyledButton",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "Primary Action",
+            "literalType": "string"
+          },
+          {
+            "kind": "literal",
+            "value": "#007AFF",
+            "literalType": "string"
+          }
+        ],
+        "children": [],
+        "modifiers": []
+      },
+      {
+        "kind": "builder-call",
+        "builderName": "StyledButton",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "Secondary Action",
+            "literalType": "string"
+          },
+          {
+            "kind": "literal",
+            "value": "#5856D6",
+            "literalType": "string"
+          }
+        ],
+        "children": [],
+        "modifiers": []
+      },
+      {
+        "kind": "builder-call",
+        "builderName": "StyledButton",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "Destructive",
+            "literalType": "string"
+          },
+          {
+            "kind": "literal",
+            "value": "#FF3B30",
+            "literalType": "string"
+          }
+        ],
+        "children": [],
+        "modifiers": []
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "padding",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 16,
+            "literalType": "number"
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "BuilderExample.ats",
+  "params": [],
+  "locals": [
+    {
+      "kind": "local",
+      "name": "theme",
+      "defaultValue": {
+        "kind": "literal",
+        "value": "dark",
+        "literalType": "string"
+      }
+    }
+  ],
+  "events": [],
+  "builders": [
+    {
+      "kind": "builder",
+      "name": "StyledButton",
+      "body": {
+        "kind": "element",
+        "name": "Button",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "identifier",
+              "name": "label"
+            }
+          }
+        ],
+        "children": [],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "backgroundColor",
+            "args": [
+              {
+                "kind": "identifier",
+                "name": "color"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "borderRadius",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 8,
+                "literalType": "number"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "padding",
+            "args": [
+              {
+                "kind": "object",
+                "properties": [
+                  {
+                    "key": "left",
+                    "value": {
+                      "kind": "literal",
+                      "value": 16,
+                      "literalType": "number"
+                    }
+                  },
+                  {
+                    "key": "right",
+                    "value": {
+                      "kind": "literal",
+                      "value": 16,
+                      "literalType": "number"
+                    }
+                  },
+                  {
+                    "key": "top",
+                    "value": {
+                      "kind": "literal",
+                      "value": 8,
+                      "literalType": "number"
+                    }
+                  },
+                  {
+                    "key": "bottom",
+                    "value": {
+                      "kind": "literal",
+                      "value": 8,
+                      "literalType": "number"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "params": [
+        {
+          "kind": "param",
+          "name": "label",
+          "isRequired": false
+        },
+        {
+          "kind": "param",
+          "name": "color",
+          "isRequired": false,
+          "defaultValue": {
+            "kind": "literal",
+            "value": "#007AFF",
+            "literalType": "string"
+          }
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}

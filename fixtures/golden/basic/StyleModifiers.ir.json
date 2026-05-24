@@ -1,0 +1,239 @@
+{
+  "kind": "component",
+  "name": "StyleModifiers",
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [
+      {
+        "kind": "arg",
+        "value": {
+          "kind": "object",
+          "properties": [
+            {
+              "key": "space",
+              "value": {
+                "kind": "literal",
+                "value": 16,
+                "literalType": "number"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "children": [
+      {
+        "kind": "element",
+        "name": "Text",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "literal",
+              "value": "Gradient Background",
+              "literalType": "string"
+            }
+          }
+        ],
+        "children": [],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "width",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "100%",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "height",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 100,
+                "literalType": "number"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "linearGradient",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "fontColor",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "#FFFFFF",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "textAlign",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "center",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "borderRadius",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 12,
+                "literalType": "number"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "element",
+        "name": "Text",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "literal",
+              "value": "Box Styling",
+              "literalType": "string"
+            }
+          }
+        ],
+        "children": [],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "padding",
+            "args": [
+              {
+                "kind": "object",
+                "properties": [
+                  {
+                    "key": "top",
+                    "value": {
+                      "kind": "literal",
+                      "value": 12,
+                      "literalType": "number"
+                    }
+                  },
+                  {
+                    "key": "bottom",
+                    "value": {
+                      "kind": "literal",
+                      "value": 12,
+                      "literalType": "number"
+                    }
+                  },
+                  {
+                    "key": "left",
+                    "value": {
+                      "kind": "literal",
+                      "value": 24,
+                      "literalType": "number"
+                    }
+                  },
+                  {
+                    "key": "right",
+                    "value": {
+                      "kind": "literal",
+                      "value": 24,
+                      "literalType": "number"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "margin",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 8,
+                "literalType": "number"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "backgroundColor",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "#F5F5F5",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "borderRadius",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 24,
+                "literalType": "number"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "opacity",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 0.9,
+                "literalType": "number"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "padding",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 20,
+            "literalType": "number"
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "StyleModifiers.ats",
+  "params": [],
+  "locals": [],
+  "events": [],
+  "builders": [],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}

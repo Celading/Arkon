@@ -1,0 +1,659 @@
+{
+  "kind": "component",
+  "name": "DeviceCard",
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [],
+    "children": [
+      {
+        "kind": "element",
+        "name": "Column",
+        "args": [],
+        "children": [
+          {
+            "kind": "element",
+            "name": "Row",
+            "args": [],
+            "children": [
+              {
+                "kind": "element",
+                "name": "Text",
+                "args": [
+                  {
+                    "kind": "arg",
+                    "value": {
+                      "kind": "literal",
+                      "value": "Xiaoyi AISpeak 2",
+                      "literalType": "string"
+                    }
+                  }
+                ],
+                "children": [],
+                "modifiers": [
+                  {
+                    "kind": "modifier",
+                    "name": "fontColor",
+                    "args": [
+                      {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "Style"
+                        },
+                        "property": "ColorsBg"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "modifier",
+                    "name": "fontSize",
+                    "args": [
+                      {
+                        "kind": "literal",
+                        "value": 16,
+                        "literalType": "number"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "padding",
+                "args": [
+                  {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "top",
+                        "value": {
+                          "kind": "literal",
+                          "value": 10,
+                          "literalType": "number"
+                        }
+                      },
+                      {
+                        "key": "bottom",
+                        "value": {
+                          "kind": "literal",
+                          "value": 10,
+                          "literalType": "number"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "name": "Divider",
+            "args": [],
+            "children": [],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "backgroundColor",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "Style"
+                    },
+                    "property": "ColorsBg3"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "name": "Column",
+            "args": [],
+            "children": [
+              {
+                "kind": "element",
+                "name": "Image",
+                "args": [
+                  {
+                    "kind": "arg",
+                    "value": {
+                      "kind": "call",
+                      "callee": {
+                        "kind": "literal",
+                        "value": "$r",
+                        "literalType": "string"
+                      },
+                      "args": [
+                        {
+                          "kind": "literal",
+                          "value": "app.media.layered_image",
+                          "literalType": "string"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "children": [],
+                "modifiers": [
+                  {
+                    "kind": "modifier",
+                    "name": "constraintSize",
+                    "args": [
+                      {
+                        "kind": "object",
+                        "properties": [
+                          {
+                            "key": "minHeight",
+                            "value": {
+                              "kind": "literal",
+                              "value": 130,
+                              "literalType": "number"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "modifiers": []
+          }
+        ],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "linearGradient",
+            "args": [
+              {
+                "kind": "call",
+                "callee": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "identifier",
+                    "name": "ThemeSelectorStyle"
+                  },
+                  "property": "LinearDeviceCard"
+                },
+                "args": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "element",
+        "name": "Column",
+        "args": [],
+        "children": [
+          {
+            "kind": "element",
+            "name": "Row",
+            "args": [
+              {
+                "kind": "arg",
+                "value": {
+                  "kind": "object",
+                  "properties": [
+                    {
+                      "key": "space",
+                      "value": {
+                        "kind": "literal",
+                        "value": 12,
+                        "literalType": "number"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "children": [
+              {
+                "kind": "element",
+                "name": "Button",
+                "args": [
+                  {
+                    "kind": "arg",
+                    "value": {
+                      "kind": "object",
+                      "properties": [
+                        {
+                          "key": "type",
+                          "value": {
+                            "kind": "literal",
+                            "value": 0,
+                            "literalType": "number"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "children": [
+                  {
+                    "kind": "element",
+                    "name": "SymbolGlyph",
+                    "args": [
+                      {
+                        "kind": "arg",
+                        "value": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "Icons"
+                          },
+                          "property": "Radio"
+                        }
+                      }
+                    ],
+                    "children": [],
+                    "modifiers": [
+                      {
+                        "kind": "modifier",
+                        "name": "fontColor",
+                        "args": [
+                          {
+                            "kind": "array",
+                            "elements": [
+                              {
+                                "kind": "member",
+                                "object": {
+                                  "kind": "identifier",
+                                  "name": "Style"
+                                },
+                                "property": "ColorsBg"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "modifier",
+                        "name": "fontSize",
+                        "args": [
+                          {
+                            "kind": "literal",
+                            "value": 32,
+                            "literalType": "number"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "modifier",
+                        "name": "padding",
+                        "args": [
+                          {
+                            "kind": "literal",
+                            "value": 12,
+                            "literalType": "number"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "modifiers": [
+                  {
+                    "kind": "modifier",
+                    "name": "backgroundColor",
+                    "args": [
+                      {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "Color"
+                        },
+                        "property": "Transparent"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "modifier",
+                    "name": "borderRadius",
+                    "args": [
+                      {
+                        "kind": "literal",
+                        "value": 0,
+                        "literalType": "number"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "modifier",
+                    "name": "linearGradient",
+                    "args": [
+                      {
+                        "kind": "call",
+                        "callee": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "Style"
+                          },
+                          "property": "setLinearBg"
+                        },
+                        "args": [
+                          {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "Style"
+                            },
+                            "property": "ColorsText3"
+                          },
+                          {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "Style"
+                            },
+                            "property": "ColorsText4"
+                          },
+                          {
+                            "kind": "literal",
+                            "value": 180,
+                            "literalType": "number"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "element",
+                "name": "Text",
+                "args": [
+                  {
+                    "kind": "arg",
+                    "value": {
+                      "kind": "literal",
+                      "value": "中国之声 FM90.0",
+                      "literalType": "string"
+                    }
+                  }
+                ],
+                "children": [],
+                "modifiers": [
+                  {
+                    "kind": "modifier",
+                    "name": "fontColor",
+                    "args": [
+                      {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "Style"
+                        },
+                        "property": "ColorsBg"
+                      }
+                    ]
+                  },
+                  {
+                    "kind": "modifier",
+                    "name": "fontSize",
+                    "args": [
+                      {
+                        "kind": "literal",
+                        "value": 16,
+                        "literalType": "number"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "width",
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": "100%",
+                    "literalType": "string"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "padding",
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": 8,
+                    "literalType": "number"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "name": "Row",
+            "args": [],
+            "children": [
+              {
+                "kind": "element",
+                "name": "Button",
+                "args": [],
+                "children": [
+                  {
+                    "kind": "element",
+                    "name": "SymbolGlyph",
+                    "args": [
+                      {
+                        "kind": "arg",
+                        "value": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "Icons"
+                          },
+                          "property": "Speaker"
+                        }
+                      }
+                    ],
+                    "children": [],
+                    "modifiers": [
+                      {
+                        "kind": "modifier",
+                        "name": "fontColor",
+                        "args": [
+                          {
+                            "kind": "array",
+                            "elements": [
+                              {
+                                "kind": "member",
+                                "object": {
+                                  "kind": "identifier",
+                                  "name": "Style"
+                                },
+                                "property": "ColorsBg"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "modifier",
+                        "name": "fontSize",
+                        "args": [
+                          {
+                            "kind": "literal",
+                            "value": 20,
+                            "literalType": "number"
+                          }
+                        ]
+                      },
+                      {
+                        "kind": "modifier",
+                        "name": "padding",
+                        "args": [
+                          {
+                            "kind": "literal",
+                            "value": 10,
+                            "literalType": "number"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "modifiers": [
+                  {
+                    "kind": "modifier",
+                    "name": "backgroundColor",
+                    "args": [
+                      {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "Color"
+                        },
+                        "property": "Transparent"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "element",
+                "name": "Slider",
+                "args": [],
+                "children": [],
+                "modifiers": [
+                  {
+                    "kind": "modifier",
+                    "name": "flexGrow",
+                    "args": [
+                      {
+                        "kind": "literal",
+                        "value": 1,
+                        "literalType": "number"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "width",
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": "100%",
+                    "literalType": "string"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "padding",
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": 8,
+                    "literalType": "number"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "modifiers": []
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "backgroundColor",
+        "args": [
+          {
+            "kind": "call",
+            "callee": {
+              "kind": "member",
+              "object": {
+                "kind": "identifier",
+                "name": "ThemeSelectorStyle"
+              },
+              "property": "ColorText2"
+            },
+            "args": []
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "width",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "100%",
+            "literalType": "string"
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "borderRadius",
+        "args": [
+          {
+            "kind": "literal",
+            "value": 6,
+            "literalType": "number"
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "clip",
+        "args": [
+          {
+            "kind": "literal",
+            "value": true,
+            "literalType": "boolean"
+          }
+        ]
+      },
+      {
+        "kind": "modifier",
+        "name": "clickEffect",
+        "args": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "key": "level",
+                "value": {
+                  "kind": "literal",
+                  "value": 3,
+                  "literalType": "number"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "DeviceCard.ats",
+  "params": [],
+  "locals": [],
+  "events": [],
+  "builders": [],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}

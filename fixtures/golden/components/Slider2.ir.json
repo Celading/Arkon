@@ -1,0 +1,919 @@
+{
+  "kind": "component",
+  "name": "Slider2",
+  "build": {
+    "kind": "element",
+    "name": "Column",
+    "args": [
+      {
+        "kind": "arg",
+        "value": {
+          "kind": "object",
+          "properties": [
+            {
+              "key": "space",
+              "value": {
+                "kind": "literal",
+                "value": 4,
+                "literalType": "number"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "children": [
+      {
+        "kind": "element",
+        "name": "Stack",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "object",
+              "properties": [
+                {
+                  "key": "alignContent",
+                  "value": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "Alignment"
+                    },
+                    "property": "TopStart"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "children": [
+          {
+            "kind": "element",
+            "name": "Text",
+            "args": [
+              {
+                "kind": "arg",
+                "value": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "formatTip(this"
+                  },
+                  "property": "tipValue)"
+                }
+              }
+            ],
+            "children": [],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "fontSize",
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": 10,
+                    "literalType": "number"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "fontColor",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "tipTextColor"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "padding",
+                "args": [
+                  {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "left",
+                        "value": {
+                          "kind": "literal",
+                          "value": 8,
+                          "literalType": "number"
+                        }
+                      },
+                      {
+                        "key": "right",
+                        "value": {
+                          "kind": "literal",
+                          "value": 8,
+                          "literalType": "number"
+                        }
+                      },
+                      {
+                        "key": "top",
+                        "value": {
+                          "kind": "literal",
+                          "value": 3,
+                          "literalType": "number"
+                        }
+                      },
+                      {
+                        "key": "bottom",
+                        "value": {
+                          "kind": "literal",
+                          "value": 3,
+                          "literalType": "number"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "backgroundColor",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "tipBgColor"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "borderRadius",
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": 8,
+                    "literalType": "number"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "position",
+                "args": [
+                  {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "x",
+                        "value": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "this"
+                          },
+                          "property": "tipLeft()"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "opacity",
+                "args": [
+                  {
+                    "kind": "conditional",
+                    "condition": {
+                      "kind": "member",
+                      "object": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "this"
+                        },
+                        "property": "showTip && this"
+                      },
+                      "property": "tipVisible"
+                    },
+                    "consequent": {
+                      "kind": "literal",
+                      "value": 1,
+                      "literalType": "number"
+                    },
+                    "alternate": {
+                      "kind": "literal",
+                      "value": 0,
+                      "literalType": "number"
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "animation",
+                "args": [
+                  {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "duration",
+                        "value": {
+                          "kind": "literal",
+                          "value": 120,
+                          "literalType": "number"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "height",
+            "args": [
+              {
+                "kind": "literal",
+                "value": 24,
+                "literalType": "number"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "visibility",
+            "args": [
+              {
+                "kind": "conditional",
+                "condition": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "identifier",
+                    "name": "this"
+                  },
+                  "property": "showTip"
+                },
+                "consequent": {
+                  "kind": "literal",
+                  "value": 0,
+                  "literalType": "number"
+                },
+                "alternate": {
+                  "kind": "literal",
+                  "value": 2,
+                  "literalType": "number"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "element",
+        "name": "Stack",
+        "args": [
+          {
+            "kind": "arg",
+            "value": {
+              "kind": "object",
+              "properties": [
+                {
+                  "key": "alignContent",
+                  "value": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "Alignment"
+                    },
+                    "property": "TopStart"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "children": [
+          {
+            "kind": "element",
+            "name": "Row",
+            "args": [],
+            "children": [],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "width",
+                "args": [
+                  {
+                    "kind": "literal",
+                    "value": "100%",
+                    "literalType": "string"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "height",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "barHeight"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "position",
+                "args": [
+                  {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "y",
+                        "value": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "this"
+                          },
+                          "property": "trackTop()"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "borderRadius",
+                "args": [
+                  {
+                    "kind": "binary",
+                    "operator": "/",
+                    "left": {
+                      "kind": "member",
+                      "object": {
+                        "kind": "identifier",
+                        "name": "this"
+                      },
+                      "property": "barHeight"
+                    },
+                    "right": {
+                      "kind": "literal",
+                      "value": 2,
+                      "literalType": "number"
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "backgroundColor",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "trackColor"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "name": "Row",
+            "args": [],
+            "children": [],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "width",
+                "args": [
+                  {
+                    "kind": "template-literal",
+                    "parts": [
+                      {
+                        "kind": "binary",
+                        "operator": "*",
+                        "left": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "this"
+                          },
+                          "property": "ratio()"
+                        },
+                        "right": {
+                          "kind": "literal",
+                          "value": 100,
+                          "literalType": "number"
+                        }
+                      },
+                      "%"
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "height",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "barHeight"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "position",
+                "args": [
+                  {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "y",
+                        "value": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "this"
+                          },
+                          "property": "trackTop()"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "borderRadius",
+                "args": [
+                  {
+                    "kind": "binary",
+                    "operator": "/",
+                    "left": {
+                      "kind": "member",
+                      "object": {
+                        "kind": "identifier",
+                        "name": "this"
+                      },
+                      "property": "barHeight"
+                    },
+                    "right": {
+                      "kind": "literal",
+                      "value": 2,
+                      "literalType": "number"
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "backgroundColor",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "selectedColor"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "element",
+            "name": "Row",
+            "args": [],
+            "children": [],
+            "modifiers": [
+              {
+                "kind": "modifier",
+                "name": "width",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "thumbSize"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "height",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "thumbSize"
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "position",
+                "args": [
+                  {
+                    "kind": "object",
+                    "properties": [
+                      {
+                        "key": "x",
+                        "value": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "this"
+                          },
+                          "property": "thumbLeft()"
+                        }
+                      },
+                      {
+                        "key": "y",
+                        "value": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "identifier",
+                            "name": "this"
+                          },
+                          "property": "thumbTop()"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "borderRadius",
+                "args": [
+                  {
+                    "kind": "binary",
+                    "operator": "/",
+                    "left": {
+                      "kind": "member",
+                      "object": {
+                        "kind": "identifier",
+                        "name": "this"
+                      },
+                      "property": "thumbSize"
+                    },
+                    "right": {
+                      "kind": "literal",
+                      "value": 2,
+                      "literalType": "number"
+                    }
+                  }
+                ]
+              },
+              {
+                "kind": "modifier",
+                "name": "backgroundColor",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "identifier",
+                      "name": "this"
+                    },
+                    "property": "selectedColor"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "modifiers": [
+          {
+            "kind": "modifier",
+            "name": "width",
+            "args": [
+              {
+                "kind": "literal",
+                "value": "100%",
+                "literalType": "string"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "height",
+            "args": [
+              {
+                "kind": "member",
+                "object": {
+                  "kind": "identifier",
+                  "name": "this"
+                },
+                "property": "trackBoxHeight()"
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "onAreaChange",
+            "args": [
+              {
+                "kind": "binary",
+                "operator": ">",
+                "left": {
+                  "kind": "literal",
+                  "value": "(_, area) =",
+                  "literalType": "string"
+                },
+                "right": {
+                  "kind": "object",
+                  "properties": [
+                    {
+                      "key": "const width = Number(area.width)\n        this.trackWidth = width > 1 ? width",
+                      "value": {
+                        "kind": "literal",
+                        "value": 1,
+                        "literalType": "number"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "kind": "modifier",
+            "name": "onTouch",
+            "args": [
+              {
+                "kind": "binary",
+                "operator": ">",
+                "left": {
+                  "kind": "literal",
+                  "value": "(event: TouchEvent) =",
+                  "literalType": "string"
+                },
+                "right": {
+                  "kind": "object",
+                  "properties": []
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "modifiers": [
+      {
+        "kind": "modifier",
+        "name": "width",
+        "args": [
+          {
+            "kind": "literal",
+            "value": "100%",
+            "literalType": "string"
+          }
+        ]
+      }
+    ]
+  },
+  "sourcePath": "Slider2.ats",
+  "params": [
+    {
+      "kind": "param",
+      "name": "value",
+      "isRequired": true
+    },
+    {
+      "kind": "param",
+      "name": "min",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": 0,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "max",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": 100,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "holdMs",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": 310,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "barHeight",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": 6,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "thumbSize",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": 14,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "tipMode",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": 0,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "tipDuration",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": 0,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "showTip",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "literal",
+        "value": true,
+        "literalType": "boolean"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "trackColor",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "member",
+        "object": {
+          "kind": "identifier",
+          "name": "Style"
+        },
+        "property": "ColorsText3"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "selectedColor",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "member",
+        "object": {
+          "kind": "identifier",
+          "name": "Style"
+        },
+        "property": "ColorsBg3"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "tipBgColor",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "member",
+        "object": {
+          "kind": "identifier",
+          "name": "Style"
+        },
+        "property": "ColorsText3"
+      }
+    },
+    {
+      "kind": "param",
+      "name": "tipTextColor",
+      "isRequired": false,
+      "defaultValue": {
+        "kind": "member",
+        "object": {
+          "kind": "identifier",
+          "name": "Style"
+        },
+        "property": "ColorsBg2"
+      }
+    }
+  ],
+  "locals": [
+    {
+      "kind": "local",
+      "name": "trackWidth",
+      "defaultValue": {
+        "kind": "literal",
+        "value": 1,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "local",
+      "name": "downX",
+      "defaultValue": {
+        "kind": "literal",
+        "value": 0,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "local",
+      "name": "currentX",
+      "defaultValue": {
+        "kind": "literal",
+        "value": 0,
+        "literalType": "number"
+      }
+    },
+    {
+      "kind": "local",
+      "name": "isPointerDown",
+      "defaultValue": {
+        "kind": "literal",
+        "value": false,
+        "literalType": "boolean"
+      }
+    },
+    {
+      "kind": "local",
+      "name": "isDragActive",
+      "defaultValue": {
+        "kind": "literal",
+        "value": false,
+        "literalType": "boolean"
+      }
+    },
+    {
+      "kind": "local",
+      "name": "tipVisible",
+      "defaultValue": {
+        "kind": "literal",
+        "value": false,
+        "literalType": "boolean"
+      }
+    },
+    {
+      "kind": "local",
+      "name": "tipValue",
+      "defaultValue": {
+        "kind": "literal",
+        "value": 0,
+        "literalType": "number"
+      }
+    }
+  ],
+  "events": [],
+  "builders": [],
+  "metadata": {
+    "isExported": true,
+    "decorators": [
+      "ComponentV2"
+    ]
+  }
+}
