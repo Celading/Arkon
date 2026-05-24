@@ -229,6 +229,18 @@ ${body}
         case 'height':
           styles['height'] = this.cssLength(value);
           break;
+        case 'minWidth':
+          styles['minWidth'] = this.cssLength(value);
+          break;
+        case 'maxWidth':
+          styles['maxWidth'] = this.cssLength(value);
+          break;
+        case 'minHeight':
+          styles['minHeight'] = this.cssLength(value);
+          break;
+        case 'maxHeight':
+          styles['maxHeight'] = this.cssLength(value);
+          break;
         case 'padding':
           styles['padding'] = this.cssBox(value);
           break;
@@ -241,6 +253,12 @@ ${body}
         case 'borderRadius':
           styles['borderRadius'] = this.cssRadius(value);
           break;
+        case 'borderWidth':
+          styles['borderWidth'] = this.cssLength(value);
+          break;
+        case 'borderColor':
+          styles['borderColor'] = this.cssColor(value);
+          break;
         case 'fontColor':
           styles['color'] = this.cssColor(value);
           break;
@@ -250,17 +268,44 @@ ${body}
         case 'fontWeight':
           styles['fontWeight'] = String(value);
           break;
+        case 'lineHeight':
+          styles['lineHeight'] = this.cssLength(value);
+          break;
+        case 'letterSpacing':
+          styles['letterSpacing'] = this.cssLength(value);
+          break;
+        case 'textAlign':
+          styles['textAlign'] = this.cssTextAlign(value);
+          break;
         case 'opacity':
           styles['opacity'] = String(value);
           break;
         case 'flexGrow':
           styles['flexGrow'] = String(value);
           break;
+        case 'flexShrink':
+          styles['flexShrink'] = String(value);
+          break;
+        case 'flexBasis':
+          styles['flexBasis'] = this.cssLength(value);
+          break;
         case 'justifyContent':
           styles['justifyContent'] = this.cssJustify(value);
           break;
         case 'alignItems':
           styles['alignItems'] = this.cssAlign(value);
+          break;
+        case 'position':
+          styles['position'] = String(value);
+          break;
+        case 'zIndex':
+          styles['zIndex'] = String(value);
+          break;
+        case 'overflow':
+          styles['overflow'] = String(value);
+          break;
+        case 'shadow':
+          styles['boxShadow'] = this.cssShadow(value);
           break;
       }
     }
@@ -273,6 +318,15 @@ ${body}
           break;
         case 'onAppear':
           props.push(`onMount={${handler}}`);
+          break;
+        case 'onChange':
+          props.push(`onChange={${handler}}`);
+          break;
+        case 'onFocus':
+          props.push(`onFocus={${handler}}`);
+          break;
+        case 'onBlur':
+          props.push(`onBlur={${handler}}`);
           break;
       }
     }
@@ -287,14 +341,33 @@ ${body}
       Scroll: 'div',
       Grid: 'div',
       List: 'div',
+      ListItem: 'div',
+      WaterFlow: 'div',
+      Swiper: 'div',
+      Refresh: 'div',
+      SideBarContainer: 'div',
+      Navigation: 'nav',
+      NavRouter: 'nav',
+      NavDestination: 'div',
       Text: 'span',
+      Span: 'span',
+      ImageSpan: 'span',
       Button: 'button',
       Image: 'img',
       Divider: 'hr',
       TextInput: 'input',
+      TextArea: 'textarea',
       Toggle: 'input',
       Slider: 'input',
       Progress: 'progress',
+      LoadingProgress: 'progress',
+      Video: 'video',
+      Canvas: 'canvas',
+      Blank: 'div',
+      AlphabetIndexer: 'div',
+      Marquee: 'marquee',
+      RichEditor: 'div',
+      SymbolGlyph: 'span',
     };
     return mapping[name] || 'div';
   }
@@ -481,6 +554,30 @@ ${body}
     };
     if (typeof value === 'string' || typeof value === 'number') {
       return mapping[String(value)] || String(value);
+    }
+    return String(value);
+  }
+
+  private cssTextAlign(value: unknown): string {
+    const mapping: Record<string, string> = {
+      '0': 'start',
+      '1': 'center',
+      '2': 'end',
+    };
+    if (typeof value === 'string' || typeof value === 'number') {
+      return mapping[String(value)] || String(value);
+    }
+    return String(value);
+  }
+
+  private cssShadow(value: unknown): string {
+    if (typeof value === 'object' && value !== null) {
+      const obj = value as Record<string, unknown>;
+      const x = obj['dx'] ?? 0;
+      const y = obj['dy'] ?? 0;
+      const blur = obj['radius'] ?? 0;
+      const color = obj['color'] ?? '#000';
+      return `${x}px ${y}px ${blur}px ${color}`;
     }
     return String(value);
   }
