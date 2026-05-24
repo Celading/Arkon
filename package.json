@@ -5,11 +5,15 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "arkon": "bin/arkon.mjs"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && cp bin/arkon.mjs dist/bin/arkon.mjs 2>/dev/null || true",
     "dev": "tsc --watch",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
+    "cli": "node --import tsx bin/arkon.mjs",
     "lint": "eslint src --ext .ts",
     "typecheck": "tsc --noEmit"
   },
