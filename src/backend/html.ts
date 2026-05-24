@@ -391,7 +391,24 @@ export class HtmlBackend {
     if (Array.isArray(listValue)) {
       const lines: string[] = [];
       for (let i = 0; i < listValue.length; i++) {
+        const item = listValue[i];
+        const previousItem = this.componentLocals.get(node.itemName);
+        this.componentLocals.set(node.itemName, item);
+        const previousIndex = this.componentLocals.get('__index__');
+        this.componentLocals.set('__index__', i);
+        
         lines.push(this.renderNode(node.body, depth));
+        
+        if (previousItem !== undefined) {
+          this.componentLocals.set(node.itemName, previousItem);
+        } else {
+          this.componentLocals.delete(node.itemName);
+        }
+        if (previousIndex !== undefined) {
+          this.componentLocals.set('__index__', previousIndex);
+        } else {
+          this.componentLocals.delete('__index__');
+        }
       }
       return lines.join('\n');
     }
@@ -407,20 +424,19 @@ export class HtmlBackend {
   }
 
   private renderIf(node: IfIR, depth: number): string {
-    const lines: string[] = [];
-    lines.push(this.indentLine('<!-- if/else block -->', depth));
-    
-    for (const branch of node.branches) {
-      lines.push(this.indentLine('<!-- branch -->', depth));
-      lines.push(this.renderNode(branch.body, depth));
+    for (let i = 0; i < node.branches.length; i++) {
+      const branch = node.branches[i];
+      const cond = this.evalExpr(branch.condition);
+      if (cond) {
+        return this.renderNode(branch.body, depth);
+      }
     }
     
     if (node.elseBranch) {
-      lines.push(this.indentLine('<!-- else -->', depth));
-      lines.push(this.renderNode(node.elseBranch, depth));
+      return this.renderNode(node.elseBranch, depth);
     }
     
-    return lines.join('\n');
+    return this.indentLine('<!-- if/else: no branch matched -->', depth);
   }
 
   private renderAttrs(element: ElementIR): string {
