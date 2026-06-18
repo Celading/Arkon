@@ -3,6 +3,7 @@ import type {
   ParamIR,
   LocalIR,
   EventDefIR,
+  StyleIR,
   BuilderIR,
   NodeIR,
   ElementIR,
@@ -42,6 +43,7 @@ export function component(
     params?: readonly ParamIR[];
     locals?: readonly LocalIR[];
     events?: readonly EventDefIR[];
+    styles?: readonly StyleIR[];
     builders?: readonly BuilderIR[];
     isExported?: boolean;
     decorators?: readonly string[];
@@ -56,6 +58,7 @@ export function component(
     params: options?.params ?? [],
     locals: options?.locals ?? [],
     events: options?.events ?? [],
+    styles: options?.styles ?? [],
     builders: options?.builders ?? [],
     metadata: {
       isExported: options?.isExported ?? false,
@@ -113,6 +116,19 @@ export function eventDef(
     kind: 'event-def',
     name,
     paramTypes: options?.paramTypes,
+    sourceLocation: options?.sourceLocation,
+  };
+}
+
+export function style(
+  name: string,
+  modifiers: readonly ModifierIR[],
+  options?: { sourceLocation?: SourceLocation }
+): StyleIR {
+  return {
+    kind: 'style',
+    name,
+    modifiers,
     sourceLocation: options?.sourceLocation,
   };
 }

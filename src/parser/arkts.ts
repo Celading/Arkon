@@ -27,6 +27,8 @@ import {
   param,
   local,
   builder,
+  eventDef,
+  style,
 } from '../ir/factory.js';
 
 export interface ParseResult {
@@ -179,7 +181,10 @@ export class ArkTsParser {
 
     const params = this.parseParams(body);
     const locals = this.parseLocals(body);
+    const events = this.parseEvents(body);
+    const styles = this.parseStyles(body);
     const builders = this.parseBuilders(body);
+    this.parseStandaloneMonitors(body, locals);
     const buildMethod = this.findBuildMethod(body);
 
     if (!buildMethod) {
@@ -192,6 +197,8 @@ export class ArkTsParser {
       sourcePath: filePath,
       params,
       locals,
+      events,
+      styles,
       builders,
       isExported: true,
       decorators: ['ComponentV2'],
@@ -253,6 +260,77 @@ export class ArkTsParser {
     }
 
     return builders;
+  }
+
+  private parseEvents(body: string): ReturnType<typeof eventDef>[] {
+    const events: ReturnType<typeof eventDef>[] = [];
+    const regex = /@Event\s+([A-Za-z_]\w*)\s*:\s*\(([^)]*)\)\s*=>\s*void/g;
+    let match;
+
+    while ((match = regex.exec(body)) !== null) {
+      const name = match[1];
+      const paramsStr = match[2];
+      if (!name) continue;
+
+      const paramTypes = paramsStr
+        ? paramsStr.split(',').map((p) => p.trim()).filter(Boolean)
+        : [];
+      events.push(eventDef(name, { paramTypes }));
+    }
+
+    return events;
+  }
+
+  private parseStyles(body: string): ReturnType<typeof style>[] {
+    const styles: ReturnType<typeof style>[] = [];
+    const regex = /@Styles\s+(?:private\s+)?([A-Za-z_]\w*)\s*\(\)\s*\{/g;
+    let match;
+
+    while ((match = regex.exec(body)) !== null) {
+      const name = match[1];
+      if (!name) continue;
+
+      const openBrace = body.indexOf('{', match.index);
+      const closeBrace = this.findMatchingBrace(body, openBrace);
+      const styleBody = body.slice(openBrace + 1, closeBrace);
+
+      const modifiers = this.parseModifierChain(styleBody);
+
+      styles.push(style(name, modifiers));
+      regex.lastIndex = closeBrace + 1;
+    }
+
+    return styles;
+  }
+
+  private parseModifierChain(source: string): ReturnType<typeof modifier>[] {
+    const modifiers: ReturnType<typeof modifier>[] = [];
+    let i = this.skipTrivia(source, 0);
+
+    while (i < source.length && source[i] === '.') {
+      const parsed = this.parseModifier(source, i);
+      if (!parsed) break;
+      modifiers.push(parsed.modifier);
+      i = this.skipTrivia(source, parsed.next);
+    }
+
+    return modifiers;
+  }
+
+  private parseStandaloneMonitors(body: string, locals: ReturnType<typeof local>[]): void {
+    const regex = /@Monitor\s*\(\s*['"]([^'"]+)['"]\s*\)\s*\n?\s*(?:private\s+)?([A-Za-z_]\w*)\s*\(/g;
+    let match;
+
+    while ((match = regex.exec(body)) !== null) {
+      const fieldName = match[1];
+      const methodName = match[2];
+      if (!fieldName || !methodName) continue;
+
+      const targetLocal = locals.find((l) => l.name === fieldName);
+      if (targetLocal && !targetLocal.monitor) {
+        (targetLocal as { monitor?: string }).monitor = methodName;
+      }
+    }
   }
 
   private parseMethodParams(signature: string): ParamIR[] {
@@ -568,6 +646,21 @@ export class ArkTsParser {
       return this.parseObjectExpr(trimmed);
     }
 
+    const arrowIndex = this.findArrow(trimmed);
+    if (arrowIndex > 0) {
+      return this.parseArrowFunction(trimmed, arrowIndex);
+    }
+
+    if (trimmed.endsWith('++') || trimmed.endsWith('--')) {
+      const op = trimmed.slice(-2);
+      const operand = trimmed.slice(0, -2).trim();
+      return {
+        kind: 'unary',
+        operator: op,
+        operand: this.parseExpr(operand),
+      };
+    }
+
     const questionIndex = this.findTopLevel(trimmed, '?');
     if (questionIndex > 0) {
       const colonIndex = this.findTopLevel(trimmed.slice(questionIndex + 1), ':');
@@ -602,6 +695,18 @@ export class ArkTsParser {
     }
 
     if (trimmed.startsWith('this.')) {
+      const parenIndex = trimmed.indexOf('(');
+      if (parenIndex > 0 && trimmed.endsWith(')')) {
+        const calleeName = trimmed.slice(0, parenIndex);
+        const argsStr = trimmed.slice(parenIndex + 1, -1);
+        const args = this.splitTopLevel(argsStr, ',').map((a) => this.parseExpr(a));
+        return {
+          kind: 'call',
+          callee: this.parseExpr(calleeName),
+          args,
+        };
+      }
+      
       const parts = trimmed.slice(5).split('.');
       let result: ExprIR = thisMember(parts[0]!);
       for (let i = 1; i < parts.length; i++) {
@@ -801,5 +906,61 @@ export class ArkTsParser {
       }
     }
     throw new Error(`No matching ) at index ${openIndex}`);
+  }
+
+  private findArrow(source: string): number {
+    let depth = 0;
+    for (let i = 0; i < source.length - 1; i++) {
+      const ch = source[i]!;
+      if (ch === '"' || ch === "'" || ch === '`') {
+        i = this.skipString(source, i) - 1;
+        continue;
+      }
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth--;
+      else if (ch === '=' && source[i + 1] === '>' && depth === 0) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private parseArrowFunction(source: string, arrowIndex: number): ExprIR {
+    const paramsStr = source.slice(0, arrowIndex).trim();
+    const bodyStr = source.slice(arrowIndex + 2).trim();
+
+    const params: ParamIR[] = [];
+    if (paramsStr.startsWith('(') && paramsStr.endsWith(')')) {
+      const inner = paramsStr.slice(1, -1).trim();
+      if (inner) {
+        const paramParts = this.splitTopLevel(inner, ',');
+        for (const p of paramParts) {
+          const trimmed = p.trim();
+          const nameMatch = trimmed.match(/^([A-Za-z_]\w*)/);
+          if (nameMatch && nameMatch[1]) {
+            params.push(param(nameMatch[1]));
+          }
+        }
+      }
+    } else if (paramsStr) {
+      params.push(param(paramsStr));
+    }
+
+    let body: ExprIR | { kind: 'block'; statements: ExprIR[] };
+    if (bodyStr.startsWith('{') && bodyStr.endsWith('}')) {
+      const bodyContent = bodyStr.slice(1, -1).trim();
+      body = {
+        kind: 'block',
+        statements: bodyContent ? [this.parseExpr(bodyContent)] : [],
+      };
+    } else {
+      body = this.parseExpr(bodyStr);
+    }
+
+    return {
+      kind: 'arrow-function',
+      params,
+      body,
+    };
   }
 }

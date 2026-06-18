@@ -4,6 +4,8 @@ import { globals, resolveGlobal } from '../ir/globals.js';
 
 export interface HtmlBackendOptions {
   indent?: string;
+  componentRegistry?: Map<string, ComponentIR>;
+  maxInlineDepth?: number;
 }
 
 export class HtmlBackend {
@@ -11,15 +13,25 @@ export class HtmlBackend {
   private builders: Map<string, BuilderIR> = new Map();
   private componentLocals: Map<string, unknown> = new Map();
   private componentParams: Map<string, unknown> = new Map();
+  private stateVariables: Map<string, unknown> = new Map();
+  private componentRegistry: Map<string, ComponentIR>;
+  private readonly maxInlineDepth: number;
 
   constructor(options?: HtmlBackendOptions) {
     this.indent = options?.indent ?? '  ';
+    this.componentRegistry = options?.componentRegistry ?? new Map();
+    this.maxInlineDepth = options?.maxInlineDepth ?? 4;
+  }
+
+  setComponentRegistry(components: Map<string, ComponentIR>): void {
+    this.componentRegistry = components;
   }
 
   generate(component: ComponentIR): string {
     this.builders = new Map();
     this.componentLocals = new Map();
     this.componentParams = new Map();
+    this.stateVariables = new Map();
     
     for (const builder of component.builders) {
       this.builders.set(builder.name, builder);
@@ -27,7 +39,9 @@ export class HtmlBackend {
     
     for (const local of component.locals) {
       if (local.defaultValue) {
-        this.componentLocals.set(local.name, this.evalExpr(local.defaultValue));
+        const value = this.evalExpr(local.defaultValue);
+        this.componentLocals.set(local.name, value);
+        this.stateVariables.set(local.name, value);
       }
     }
     
@@ -337,8 +351,10 @@ export class HtmlBackend {
 
     if (element.name === 'Text') {
       const textContent = this.extractTextFromElement(element);
+      const stateBinding = this.extractStateBinding(element.args[0]?.value);
+      const bindingAttr = stateBinding ? ` data-state-binding="${this.escapeAttr(stateBinding)}"` : '';
       if (children.length === 0) {
-        return this.indentLine(`<${tag}${attrs}>${this.escapeHtml(textContent)}</${tag}>`, depth);
+        return this.indentLine(`<${tag}${attrs}${bindingAttr}>${this.escapeHtml(textContent)}</${tag}>`, depth);
       }
     }
 
@@ -362,6 +378,11 @@ export class HtmlBackend {
   }
 
   private renderComponentCall(node: ComponentCallIR, depth: number): string {
+    const comp = this.componentRegistry.get(node.componentName);
+    if (comp && depth <= this.maxInlineDepth) {
+      return this.renderComponentInline(comp, node, depth);
+    }
+
     const attrs = ` class="ark-component ark-component-${this.kebab(node.componentName)}" data-component="${this.escapeAttr(node.componentName)}"`;
     const children = node.children.map((child) => this.renderNode(child, depth + 1));
     
@@ -376,13 +397,77 @@ export class HtmlBackend {
     ].join('\n');
   }
 
+  private renderComponentInline(comp: ComponentIR, call: ComponentCallIR, depth: number): string {
+    const savedParams = new Map(this.componentParams);
+    const savedLocals = new Map(this.componentLocals);
+    const savedBuilders = new Map(this.builders);
+
+    for (const param of comp.params) {
+        if (param.defaultValue !== undefined && param.defaultValue !== null) {
+          const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+            ? this.evalExpr(param.defaultValue as ExprIR)
+            : this.parseLiteral(param.defaultValue);
+          this.componentParams.set(param.name, defaultVal);
+          this.componentLocals.set(param.name, defaultVal);
+        }
+      }
+
+    for (const prop of call.props) {
+      const value = this.evalExpr(prop.value);
+      this.componentParams.set(prop.key, value);
+      this.componentLocals.set(prop.key, value);
+    }
+
+    for (const builder of comp.builders) {
+      this.builders.set(builder.name, builder);
+    }
+
+    const result = this.renderNode(comp.build, depth);
+
+    this.componentParams = savedParams;
+    this.componentLocals = savedLocals;
+    this.builders = savedBuilders;
+
+    return result;
+  }
+
   private renderBuilderCall(node: BuilderCallIR, depth: number): string {
     const builder = this.builders.get(node.builderName);
     if (builder) {
-      return this.renderNode(builder.body, depth);
+      const savedLocals = new Map(this.componentLocals);
+
+      for (let i = 0; i < builder.params.length; i++) {
+        const param = builder.params[i]!;
+        let value: unknown;
+        if (i < node.args.length && node.args[i]) {
+          value = this.evalExpr(node.args[i]);
+        } else if (param.defaultValue !== undefined && param.defaultValue !== null) {
+          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+            ? this.evalExpr(param.defaultValue as ExprIR)
+            : this.parseLiteral(param.defaultValue);
+        }
+        if (value !== undefined) {
+          this.componentLocals.set(param.name, value);
+        }
+      }
+
+      const result = this.renderNode(builder.body, depth);
+
+      this.componentLocals = savedLocals;
+      return result;
     }
     const children = node.children.map((child) => this.renderNode(child, depth));
     return children.join('\n');
+  }
+
+  private parseLiteral(value: unknown): unknown {
+    if (typeof value !== 'string') return value;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    if (value === 'undefined') return undefined;
+    if (value === 'null') return null;
+    if (/^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+    return value;
   }
 
   private renderForEach(node: ForEachIR, depth: number): string {
@@ -424,8 +509,7 @@ export class HtmlBackend {
   }
 
   private renderIf(node: IfIR, depth: number): string {
-    for (let i = 0; i < node.branches.length; i++) {
-      const branch = node.branches[i];
+    for (const branch of node.branches) {
       const cond = this.evalExpr(branch.condition);
       if (cond) {
         return this.renderNode(branch.body, depth);
@@ -442,9 +526,19 @@ export class HtmlBackend {
   private renderAttrs(element: ElementIR): string {
     const classes = ['ark-node', `ark-${this.kebab(element.name)}`];
     const styles: Record<string, string> = this.baseStylesForElement(element);
+    const events: string[] = [];
 
     for (const mod of element.modifiers) {
       this.applyModifier(styles, classes, mod);
+      
+      if (isEventModifier(mod.name)) {
+        if (mod.name === 'onClick' && mod.args[0]) {
+          const handlerCode = this.generateEventHandler(mod.args[0]);
+          if (handlerCode) {
+            events.push(` onclick="${handlerCode}"`);
+          }
+        }
+      }
     }
 
     const classAttr = ` class="${this.escapeAttr(classes.join(' '))}"`;
@@ -452,7 +546,7 @@ export class HtmlBackend {
       ? ` style="${this.escapeAttr(Object.entries(styles).map(([k, v]) => `${k}:${v}`).join(';'))}"`
       : '';
 
-    return classAttr + styleAttr;
+    return classAttr + styleAttr + events.join('');
   }
 
   private renderTextAttrs(text: TextIR): string {
@@ -474,6 +568,21 @@ export class HtmlBackend {
   private baseStylesForElement(element: ElementIR): Record<string, string> {
     const styles: Record<string, string> = {};
     
+    if (element.name === 'Column') {
+      styles['display'] = 'flex';
+      styles['flex-direction'] = 'column';
+    }
+    
+    if (element.name === 'Row') {
+      styles['display'] = 'flex';
+      styles['flex-direction'] = 'row';
+      styles['align-items'] = 'center';
+    }
+    
+    if (element.name === 'Flex') {
+      styles['display'] = 'flex';
+    }
+    
     for (const arg of element.args) {
       if (arg.value.kind === 'object') {
         for (const prop of arg.value.properties) {
@@ -486,10 +595,6 @@ export class HtmlBackend {
           }
         }
       }
-    }
-
-    if (element.name === 'Flex') {
-      styles['display'] = 'flex';
     }
 
     return styles;
@@ -923,6 +1028,36 @@ export class HtmlBackend {
     return '';
   }
 
+  private extractStateBinding(expr: ExprIR | undefined): string | null {
+    if (!expr) return null;
+    
+    if (expr.kind === 'template-literal') {
+      const parts: string[] = [];
+      for (const part of expr.parts) {
+        if (typeof part === 'string') {
+          parts.push(part);
+        } else if (part.kind === 'member') {
+          const objName = this.getIdentifierName(part.object);
+          if (objName === 'this') {
+            parts.push(`\${this.${part.property}}`);
+          } else {
+            parts.push(`\${${this.extractStateBinding(part) || ''}}`);
+          }
+        }
+      }
+      return '`' + parts.join('') + '`';
+    }
+    
+    if (expr.kind === 'member') {
+      const objName = this.getIdentifierName(expr.object);
+      if (objName === 'this') {
+        return `this.${expr.property}`;
+      }
+    }
+    
+    return null;
+  }
+
   private tagFor(name: string): string {
     if (name === 'Button') return 'button';
     if (name === 'Text') return 'span';
@@ -1153,7 +1288,87 @@ export class HtmlBackend {
   <main class="preview-shell">
 ${body}
   </main>
+  <script>
+    // Arkon Preview Runtime
+    const __state__ = ${JSON.stringify(Object.fromEntries(this.stateVariables))};
+    
+    function __updateState__(key, delta) {
+      if (typeof __state__[key] === 'number') {
+        __state__[key] += delta;
+      }
+      __render__();
+    }
+    
+    function __render__() {
+      // Re-render text nodes with state bindings
+      document.querySelectorAll('[data-state-binding]').forEach(el => {
+        const expr = el.getAttribute('data-state-binding');
+        if (expr) {
+          try {
+            const value = eval(expr.replace(/this\./g, '__state__.'));
+            el.textContent = value;
+          } catch (e) {}
+        }
+      });
+    }
+  </script>
 </body>
 </html>`;
+  }
+
+  private generateEventHandler(expr: ExprIR): string {
+    if (expr.kind === 'arrow-function') {
+      const body = expr.body;
+      if (body.kind === 'block' && body.statements.length > 0) {
+        const stmt = body.statements[0]!;
+        if (stmt.kind === 'binary' || stmt.kind === 'unary') {
+          return this.generateStatementCode(stmt);
+        }
+      }
+      if (body.kind === 'binary') {
+        return this.generateBinaryCode(body);
+      }
+      if (body.kind === 'unary') {
+        return this.generateUnaryCode(body);
+      }
+    }
+    return '';
+  }
+
+  private generateStatementCode(expr: import('../ir/types.js').BinaryIR | import('../ir/types.js').UnaryIR): string {
+    if (expr.kind === 'binary') {
+      return this.generateBinaryCode(expr);
+    }
+    return this.generateUnaryCode(expr);
+  }
+
+  private generateUnaryCode(expr: import('../ir/types.js').UnaryIR): string {
+    if (expr.operator === '++' || expr.operator === '--') {
+      const operandCode = this.generateExprCode(expr.operand);
+      if (operandCode) {
+        return `__updateState__('${operandCode}', ${expr.operator === '++' ? 1 : -1})`;
+      }
+    }
+    return '';
+  }
+
+  private generateBinaryCode(expr: import('../ir/types.js').BinaryIR): string {
+    if (expr.operator === '+' || expr.operator === '-') {
+      const leftCode = this.generateExprCode(expr.left);
+      if (expr.right.kind === 'literal' && expr.right.value === 1) {
+        return `__updateState__('${leftCode}', ${expr.operator === '+' ? 1 : -1})`;
+      }
+    }
+    return '';
+  }
+
+  private generateExprCode(expr: ExprIR): string {
+    if (expr.kind === 'member') {
+      const objName = this.getIdentifierName(expr.object);
+      if (objName === 'this') {
+        return expr.property;
+      }
+    }
+    return '';
   }
 }

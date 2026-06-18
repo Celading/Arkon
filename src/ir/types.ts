@@ -19,6 +19,7 @@ export interface ComponentIR {
   readonly params: readonly ParamIR[];
   readonly locals: readonly LocalIR[];
   readonly events: readonly EventDefIR[];
+  readonly styles: readonly StyleIR[];
   readonly builders: readonly BuilderIR[];
   readonly build: NodeIR;
   readonly metadata: ComponentMetadata;
@@ -46,6 +47,13 @@ export interface EventDefIR {
   readonly kind: 'event-def';
   readonly name: string;
   readonly paramTypes?: readonly string[];
+  readonly sourceLocation?: SourceLocation;
+}
+
+export interface StyleIR {
+  readonly kind: 'style';
+  readonly name: string;
+  readonly modifiers: readonly ModifierIR[];
   readonly sourceLocation?: SourceLocation;
 }
 
