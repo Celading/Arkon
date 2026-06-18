@@ -1,30 +1,42 @@
-import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ForEachIR, IfIR, BuilderIR } from '../ir/types.js';
+import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ComponentCallIR, BuilderCallIR, ForEachIR, IfIR, BuilderIR } from '../ir/types.js';
 import { isStyleModifier, isEventModifier } from '../ir/types.js';
 import { globals, resolveGlobal } from '../ir/globals.js';
 
 export interface ReactBackendOptions {
   indent?: string;
   importSource?: string;
+  componentRegistry?: Map<string, ComponentIR>;
+  maxInlineDepth?: number;
 }
 
 export class ReactBackend {
   private readonly indent: string;
   private readonly importSource: string;
+  private componentRegistry: Map<string, ComponentIR>;
+  private readonly maxInlineDepth: number;
   private builders: Map<string, BuilderIR> = new Map();
   private componentLocals: Map<string, unknown> = new Map();
   private componentParams: Map<string, unknown> = new Map();
+  private builderParamValues: Map<string, unknown> = new Map();
   private usedHooks: Set<string> = new Set();
   private usedComponents: Set<string> = new Set();
 
   constructor(options?: ReactBackendOptions) {
     this.indent = options?.indent ?? '  ';
     this.importSource = options?.importSource ?? 'react';
+    this.componentRegistry = options?.componentRegistry ?? new Map();
+    this.maxInlineDepth = options?.maxInlineDepth ?? 4;
+  }
+
+  setComponentRegistry(components: Map<string, ComponentIR>): void {
+    this.componentRegistry = components;
   }
 
   generate(component: ComponentIR): string {
     this.builders = new Map();
     this.componentLocals = new Map();
     this.componentParams = new Map();
+    this.builderParamValues = new Map();
     this.usedHooks = new Set();
     this.usedComponents = new Set();
 
@@ -94,6 +106,8 @@ ${body}
         return children.join('\n');
       case 'builder-call':
         return this.renderBuilderCall(node, depth);
+      case 'component-call':
+        return this.renderComponentCall(node, depth);
       case 'for-each':
         return this.renderForEach(node, depth);
       case 'if':
@@ -129,7 +143,7 @@ ${body}
   }
 
   private renderText(node: TextIR, depth: number): string {
-    return this.indentLine(node.text, depth);
+    return this.indentLine(this.exprToCode(node.content), depth);
   }
 
   private renderForEach(node: ForEachIR, depth: number): string {
@@ -146,7 +160,7 @@ ${body}
     const lines: string[] = [];
     
     for (let i = 0; i < node.branches.length; i++) {
-      const branch = node.branches[i];
+      const branch = node.branches[i]!;
       const condExpr = this.exprToCode(branch.condition);
       
       if (i === 0) {
@@ -169,12 +183,105 @@ ${body}
     return lines.join('\n');
   }
 
-  private renderBuilderCall(node: import('../ir/types.js').BuilderCallIR, depth: number): string {
+  private renderBuilderCall(node: BuilderCallIR, depth: number): string {
     const builder = this.builders.get(node.builderName);
     if (builder) {
-      return this.renderNode(builder.body, depth);
+      const savedLocals = new Map(this.componentLocals);
+      const savedBuilderParams = new Map(this.builderParamValues);
+
+      for (let i = 0; i < builder.params.length; i++) {
+        const param = builder.params[i]!;
+        let value: unknown;
+        if (i < node.args.length && node.args[i]) {
+          value = this.evalExpr(node.args[i]);
+        } else if (param.defaultValue !== undefined && param.defaultValue !== null) {
+          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+            ? this.evalExpr(param.defaultValue as ExprIR)
+            : this.parseLiteral(param.defaultValue);
+        }
+        if (value !== undefined) {
+          this.componentLocals.set(param.name, value);
+          this.builderParamValues.set(param.name, value);
+        }
+      }
+
+      const result = this.renderNode(builder.body, depth);
+
+      this.componentLocals = savedLocals;
+      this.builderParamValues = savedBuilderParams;
+      return result;
     }
     return this.indentLine(`{/* Builder: ${node.builderName} */}`, depth);
+  }
+
+  private renderComponentCall(node: ComponentCallIR, depth: number): string {
+    const comp = this.componentRegistry.get(node.componentName);
+    if (comp && depth <= this.maxInlineDepth) {
+      return this.renderComponentInline(comp, node, depth);
+    }
+
+    const props: string[] = [];
+    for (const prop of node.props) {
+      const value = this.exprToCode(prop.value);
+      props.push(`${prop.key}={${value}}`);
+    }
+
+    const propsStr = props.length > 0 ? ' ' + props.join(' ') : '';
+    const children = node.children.map((child) => this.renderNode(child, depth + 1));
+
+    if (children.length === 0) {
+      return this.indentLine(`<${node.componentName}${propsStr} />`, depth);
+    }
+
+    const lines: string[] = [];
+    lines.push(this.indentLine(`<${node.componentName}${propsStr}>`, depth));
+    lines.push(...children);
+    lines.push(this.indentLine(`</${node.componentName}>`, depth));
+    return lines.join('\n');
+  }
+
+  private renderComponentInline(comp: ComponentIR, call: ComponentCallIR, depth: number): string {
+    const savedParams = new Map(this.componentParams);
+    const savedLocals = new Map(this.componentLocals);
+    const savedBuilders = new Map(this.builders);
+
+    for (const param of comp.params) {
+      if (param.defaultValue !== undefined && param.defaultValue !== null) {
+        const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+          ? this.evalExpr(param.defaultValue as ExprIR)
+          : this.parseLiteral(param.defaultValue);
+        this.componentParams.set(param.name, defaultVal);
+        this.componentLocals.set(param.name, defaultVal);
+      }
+    }
+
+    for (const prop of call.props) {
+      const value = this.evalExpr(prop.value);
+      this.componentParams.set(prop.key, value);
+      this.componentLocals.set(prop.key, value);
+    }
+
+    for (const builder of comp.builders) {
+      this.builders.set(builder.name, builder);
+    }
+
+    const result = this.renderNode(comp.build, depth);
+
+    this.componentParams = savedParams;
+    this.componentLocals = savedLocals;
+    this.builders = savedBuilders;
+
+    return result;
+  }
+
+  private parseLiteral(value: unknown): unknown {
+    if (typeof value !== 'string') return value;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    if (value === 'undefined') return undefined;
+    if (value === 'null') return null;
+    if (/^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+    return value;
   }
 
   private renderProps(element: ElementIR): string {
@@ -440,6 +547,9 @@ ${body}
       case 'literal':
         return JSON.stringify(expr.value);
       case 'identifier':
+        if (this.builderParamValues.has(expr.name)) {
+          return JSON.stringify(this.builderParamValues.get(expr.name));
+        }
         return expr.name;
       case 'member':
         if (expr.object.kind === 'identifier' && expr.object.name === 'this') {
