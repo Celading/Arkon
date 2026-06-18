@@ -4,11 +4,92 @@ export interface SourceLocation {
   startColumn: number;
   endLine: number;
   endColumn: number;
+  /**
+   * Origin of this location — makes source-origin truth explicit.
+   * - 'original': position measured from unmodified source
+   * - 'preprocessed': position measured after preprocessing (e.g. struct→class)
+   * When preprocessing does not shift line/column offsets (as with same-length
+   * replacements), 'preprocessed' positions are numerically identical to
+   * 'original', but the label keeps the distinction honest.
+   */
+  origin?: 'original' | 'preprocessed';
 }
 
 export interface ComponentMetadata {
   isExported: boolean;
   decorators: readonly string[];
+}
+
+// ─── Projection Boundary (P12) ───
+// Stable parser-facing projection payloads so consumer surfaces
+// stop depending on parser-private detail.
+
+export interface ComponentIndex {
+  name: string;
+  sourcePath?: string;
+  sourceLocation?: SourceLocation;
+  exported: boolean;
+  decorators: readonly string[];
+  paramCount: number;
+  localCount: number;
+  builderCount: number;
+  styleCount: number;
+  eventCount: number;
+}
+
+export interface BindingSummary {
+  params: readonly { name: string; typeName?: string; isRequired: boolean; monitoredBy?: string }[];
+  locals: readonly { name: string; typeName?: string; monitor?: string }[];
+  monitors: readonly { field: string; method: string }[];
+}
+
+export interface LossEntry {
+  kind: 'unsupported-syntax' | 'degraded-expansion' | 'backend-drop';
+  message: string;
+  location?: SourceLocation;
+}
+
+export interface ProjectionPayload {
+  componentIndex: ComponentIndex;
+  bindingSummary: BindingSummary;
+  lossReport: LossEntry[];
+  parserIdentity: {
+    name: 'ArkTsAstParser' | 'ArkTsParser';
+    preprocessed: boolean;
+  };
+}
+
+// ─── Parser Evidence Bundle (P12) ───
+// Debug/diagnostic payload for regression, golden diff, and
+// future backend/importer diagnosis.
+
+export interface ParserEvidence {
+  /** Which parser produced this evidence */
+  parserName: 'ArkTsAstParser' | 'ArkTsParser';
+  /** Source file path */
+  filePath: string;
+  /** Preprocessing stage result (if applicable) */
+  preprocess?: {
+    transform: string;
+    applied: boolean;
+    replacementCount: number;
+    notes: string[];
+  };
+  /** TS parse diagnostics captured during parsing */
+  diagnostics: readonly ParserDiagnostic[];
+  /** Per-component projection payloads */
+  projections: readonly ProjectionPayload[];
+  /** Timestamp of when this evidence was captured */
+  capturedAt: string;
+}
+
+export interface ParserDiagnostic {
+  code: number;
+  category: 'error' | 'warning' | 'suggestion' | 'message';
+  message: string;
+  file?: string;
+  startLine?: number;
+  startColumn?: number;
 }
 
 export interface ComponentIR {

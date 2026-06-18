@@ -11,6 +11,10 @@ import type {
   EventDefIR,
   StyleIR,
   SourceLocation,
+  ProjectionPayload,
+  LossEntry,
+  ParserEvidence,
+  ParserDiagnostic,
 } from '../ir/types.js';
 import {
   component,
@@ -33,6 +37,7 @@ import {
   builder,
   eventDef,
   style,
+  projectionPayload,
 } from '../ir/factory.js';
 import type { ParseResult, ParseError } from './arkts.js';
 
@@ -46,27 +51,77 @@ const NATIVE_COMPONENTS = new Set([
   'RichEditor', 'AlphabetIndexer',
 ]);
 
+export interface AstParseResult extends ParseResult {
+  projections: ProjectionPayload[];
+  preprocessed: boolean;
+  preprocessStage?: PreprocessResult;
+  evidence: ParserEvidence;
+}
+
+/** Explicit accountable result from the preprocessing stage */
+export interface PreprocessResult {
+  /** Name of the transform applied */
+  transform: 'struct-to-class';
+  /** The source after preprocessing */
+  output: string;
+  /** Whether any transformation was actually applied */
+  applied: boolean;
+  /** Number of replacements made */
+  replacementCount: number;
+  /** Notes/warnings from the preprocessing stage */
+  notes: string[];
+}
+
 export class ArkTsAstParser {
-  parse(source: string, filePath: string): ParseResult {
+  parse(source: string, filePath: string): AstParseResult {
     const components: ComponentIR[] = [];
     const errors: ParseError[] = [];
+    const lossReport: LossEntry[] = [];
 
-    // Preprocess: replace 'struct' with 'class' so TS parser can handle it
-    // Use TS scanner to skip strings and comments
-    const preprocessed = this.replaceStructWithClass(source);
+    // Stage 1: Preprocessing — explicit, accountable, named
+    const preprocessStage = this.preprocess(source);
 
     const sourceFile = ts.createSourceFile(
       filePath,
-      preprocessed,
+      preprocessStage.output,
       ts.ScriptTarget.Latest,
       true,
       ts.ScriptKind.TS
     );
 
+    // Collect loss entries from TS diagnostics
+    const diagnostics: ParserDiagnostic[] = [];
+    if (sourceFile.parseDiagnostics && sourceFile.parseDiagnostics.length > 0) {
+      for (const diag of sourceFile.parseDiagnostics) {
+        const message = diag.messageText instanceof Array
+          ? diag.messageText.map((d) => d.messageText).join('; ')
+          : String(diag.messageText);
+        const diagLocation = diag.file && diag.start !== undefined
+          ? this.getDiagnosticLocation(diag.file, diag.start, diag.length ?? 0)
+          : undefined;
+        lossReport.push({
+          kind: 'unsupported-syntax',
+          message,
+          location: diagLocation,
+        });
+        diagnostics.push({
+          code: diag.code,
+          category: this.tsCategoryToLabel(diag.category),
+          message,
+          file: diagLocation?.file,
+          startLine: diagLocation?.startLine,
+          startColumn: diagLocation?.startColumn,
+        });
+      }
+    }
+
+    // Determine source-origin label
+    const origin: 'original' | 'preprocessed' = preprocessStage.applied ? 'preprocessed' : 'original';
+
     ts.forEachChild(sourceFile, (node) => {
       if (ts.isClassDeclaration(node) && this.hasComponentV2Decorator(node)) {
         try {
-          const ir = this.parseComponent(node, sourceFile, filePath);
+          const ir = this.parseComponent(node, sourceFile, filePath, origin);
           components.push(ir);
         } catch (error) {
           errors.push({
@@ -78,16 +133,62 @@ export class ArkTsAstParser {
       }
     });
 
-    return { components, errors };
+    const projections = components.map((ir) =>
+      projectionPayload(ir, {
+        parserName: 'ArkTsAstParser',
+        preprocessed: preprocessStage.applied,
+        lossReport,
+      })
+    );
+
+    const evidence: ParserEvidence = {
+      parserName: 'ArkTsAstParser',
+      filePath,
+      preprocess: preprocessStage.applied ? {
+        transform: preprocessStage.transform,
+        applied: preprocessStage.applied,
+        replacementCount: preprocessStage.replacementCount,
+        notes: preprocessStage.notes,
+      } : undefined,
+      diagnostics,
+      projections,
+      capturedAt: new Date().toISOString(),
+    };
+
+    return { components, errors, projections, preprocessed: preprocessStage.applied, preprocessStage, evidence };
+  }
+
+  private tsCategoryToLabel(category: ts.DiagnosticCategory): 'error' | 'warning' | 'suggestion' | 'message' {
+    switch (category) {
+      case ts.DiagnosticCategory.Error: return 'error';
+      case ts.DiagnosticCategory.Warning: return 'warning';
+      case ts.DiagnosticCategory.Suggestion: return 'suggestion';
+      default: return 'message';
+    }
+  }
+
+  private getDiagnosticLocation(file: ts.SourceFile, start: number, length: number): SourceLocation {
+    const startPos = file.getLineAndCharacterOfPosition(start);
+    const endPos = file.getLineAndCharacterOfPosition(start + length);
+    return {
+      file: file.fileName,
+      startLine: startPos.line + 1,
+      startColumn: startPos.character + 1,
+      endLine: endPos.line + 1,
+      endColumn: endPos.character + 1,
+    };
   }
 
   /**
-   * Replace 'struct' with 'class' only in code positions,
+   * Stage 1: Preprocessing — explicit, accountable, named.
+   * Replaces 'struct' with 'class' only in code positions,
    * skipping string literals, template literals, and comments.
    */
-  private replaceStructWithClass(source: string): string {
+  private preprocess(source: string): PreprocessResult {
     const result: string[] = [];
     let lastEnd = 0;
+    let replacementCount = 0;
+    const notes: string[] = [];
     const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);
 
     let token: ts.SyntaxKind;
@@ -95,13 +196,13 @@ export class ArkTsAstParser {
       const start = scanner.getTokenStart();
       const end = scanner.getTokenEnd();
 
-      // Copy everything before this token
       if (start > lastEnd) {
         result.push(source.substring(lastEnd, start));
       }
 
       if (token === ts.SyntaxKind.Identifier && scanner.getTokenText() === 'struct') {
         result.push('class');
+        replacementCount++;
       } else {
         result.push(source.substring(start, end));
       }
@@ -109,12 +210,22 @@ export class ArkTsAstParser {
       lastEnd = end;
     }
 
-    // Copy remaining text after last token
     if (lastEnd < source.length) {
       result.push(source.substring(lastEnd));
     }
 
-    return result.join('');
+    const output = result.join('');
+    if (replacementCount > 0) {
+      notes.push(`Replaced ${replacementCount} 'struct' identifier(s) with 'class'`);
+    }
+
+    return {
+      transform: 'struct-to-class',
+      output,
+      applied: replacementCount > 0,
+      replacementCount,
+      notes,
+    };
   }
 
   private hasComponentV2Decorator(node: ts.ClassDeclaration): boolean {
@@ -130,7 +241,7 @@ export class ArkTsAstParser {
     });
   }
 
-  private parseComponent(node: ts.ClassDeclaration, sourceFile: ts.SourceFile, filePath: string): ComponentIR {
+  private parseComponent(node: ts.ClassDeclaration, sourceFile: ts.SourceFile, filePath: string, origin: 'original' | 'preprocessed' = 'preprocessed'): ComponentIR {
     const name = node.name.text;
     const locals: LocalIR[] = [];
     const params: ParamIR[] = [];
@@ -151,7 +262,7 @@ export class ArkTsAstParser {
 
     for (const member of node.members) {
       if (ts.isPropertyDeclaration(member)) {
-        this.parsePropertyDeclaration(member, sourceFile, filePath, locals, params, events);
+        this.parsePropertyDeclaration(member, sourceFile, filePath, locals, params, events, origin);
       } else if (ts.isMethodDeclaration(member)) {
         const methodName = member.name.getText(sourceFile);
 
@@ -178,7 +289,7 @@ export class ArkTsAstParser {
       buildBody = fragment([]);
     }
 
-    return component(name, buildBody, { params, locals, events, styles, builders, sourcePath: filePath, sourceLocation: this.getSourceLocation(node, sourceFile, filePath), isExported, decorators: decoratorNames });
+    return component(name, buildBody, { params, locals, events, styles, builders, sourcePath: filePath, sourceLocation: this.getSourceLocation(node, sourceFile, filePath, origin), isExported, decorators: decoratorNames });
   }
 
   private parsePropertyDeclaration(
@@ -187,7 +298,8 @@ export class ArkTsAstParser {
     filePath: string,
     locals: LocalIR[],
     params: ParamIR[],
-    events: EventDefIR[]
+    events: EventDefIR[],
+    origin: 'original' | 'preprocessed' = 'preprocessed'
   ): void {
     const name = member.name.getText(sourceFile);
     const decorators = ts.canHaveDecorators(member) ? ts.getDecorators(member) : undefined;
@@ -205,7 +317,7 @@ export class ArkTsAstParser {
       : undefined;
 
     const typeName = member.type ? member.type.getText(sourceFile) : undefined;
-    const sourceLocation = this.getSourceLocation(member, sourceFile, filePath);
+    const sourceLocation = this.getSourceLocation(member, sourceFile, filePath, origin);
 
     if (decoratorNames.has('Local')) {
       // T54: @Monitor on locals
@@ -239,7 +351,7 @@ export class ArkTsAstParser {
     });
   }
 
-  private getSourceLocation(node: ts.Node, sourceFile: ts.SourceFile, filePath: string): SourceLocation {
+  private getSourceLocation(node: ts.Node, sourceFile: ts.SourceFile, filePath: string, origin: 'original' | 'preprocessed' = 'preprocessed'): SourceLocation {
     const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
     const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd());
     return {
@@ -248,6 +360,7 @@ export class ArkTsAstParser {
       startColumn: start.character + 1,
       endLine: end.line + 1,
       endColumn: end.character + 1,
+      origin,
     };
   }
 

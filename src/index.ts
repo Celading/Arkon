@@ -8,7 +8,7 @@ import { HtmlParser } from './parser/html.js';
 import { HtmlBackend } from './backend/html.js';
 import { ReactBackend } from './backend/react.js';
 import { VueBackend } from './backend/vue.js';
-import type { ComponentIR, NodeIR, ExprIR, ArgIR } from './ir/types.js';
+import type { ComponentIR, NodeIR, ExprIR, ArgIR, ProjectionPayload } from './ir/types.js';
 
 export interface CompileOptions {
   entry: string;
@@ -22,11 +22,14 @@ export interface CompileResult {
   component: ComponentIR;
   html: string;
   errors: Array<{ message: string; line?: number }>;
+  projection?: ProjectionPayload;
 }
 
 export function compile(source: string, options: CompileOptions): CompileResult {
   const parser = options.legacyParser ? new ArkTsParser() : new ArkTsAstParser();
-  const { components, errors } = parser.parse(source, options.entry);
+  const result = parser.parse(source, options.entry);
+  const { components, errors } = result;
+  const projection = 'projections' in result ? (result as { projections: ProjectionPayload[] }).projections[0] : undefined;
 
   if (components.length === 0) {
     return {
@@ -55,12 +58,15 @@ export function compile(source: string, options: CompileOptions): CompileResult 
     component: targetComponent,
     html,
     errors: errors.map((e) => ({ message: e.message, line: e.line })),
+    projection,
   };
 }
 
 export function compileToReact(source: string, options: CompileOptions): CompileResult {
   const parser = options.legacyParser ? new ArkTsParser() : new ArkTsAstParser();
-  const { components, errors } = parser.parse(source, options.entry);
+  const result = parser.parse(source, options.entry);
+  const { components, errors } = result;
+  const projection = 'projections' in result ? (result as { projections: ProjectionPayload[] }).projections[0] : undefined;
 
   if (components.length === 0) {
     return {
@@ -89,12 +95,15 @@ export function compileToReact(source: string, options: CompileOptions): Compile
     component: targetComponent,
     html: code,
     errors: errors.map((e) => ({ message: e.message, line: e.line })),
+    projection,
   };
 }
 
 export function compileToVue(source: string, options: CompileOptions): CompileResult {
   const parser = options.legacyParser ? new ArkTsParser() : new ArkTsAstParser();
-  const { components, errors } = parser.parse(source, options.entry);
+  const result = parser.parse(source, options.entry);
+  const { components, errors } = result;
+  const projection = 'projections' in result ? (result as { projections: ProjectionPayload[] }).projections[0] : undefined;
 
   if (components.length === 0) {
     return {
@@ -123,6 +132,7 @@ export function compileToVue(source: string, options: CompileOptions): CompileRe
     component: targetComponent,
     html: code,
     errors: errors.map((e) => ({ message: e.message, line: e.line })),
+    projection,
   };
 }
 
@@ -139,17 +149,22 @@ export interface CompileBundleResult {
   components: readonly ComponentIR[];
   html: string;
   errors: Array<{ message: string; line?: number }>;
+  projections: ProjectionPayload[];
 }
 
 export function compileBundle(sources: readonly { source: string; path: string }[], options: CompileBundleOptions): CompileBundleResult {
   const parser = options.legacyParser ? new ArkTsParser() : new ArkTsAstParser();
   const allComponents: ComponentIR[] = [];
   const allErrors: Array<{ message: string; line?: number }> = [];
+  const allProjections: ProjectionPayload[] = [];
 
   for (const { source, path } of sources) {
-    const { components, errors } = parser.parse(source, path);
-    allComponents.push(...components);
-    allErrors.push(...errors.map((e) => ({ message: e.message, line: e.line })));
+    const result = parser.parse(source, path);
+    allComponents.push(...result.components);
+    allErrors.push(...result.errors.map((e) => ({ message: e.message, line: e.line })));
+    if ('projections' in result) {
+      allProjections.push(...(result as { projections: ProjectionPayload[] }).projections);
+    }
   }
 
   if (allComponents.length === 0) {
@@ -158,6 +173,7 @@ export function compileBundle(sources: readonly { source: string; path: string }
       components: [],
       html: '',
       errors: [...allErrors, { message: 'No components found' }],
+      projections: allProjections,
     };
   }
 
@@ -176,6 +192,7 @@ export function compileBundle(sources: readonly { source: string; path: string }
       components: allComponents,
       html: '',
       errors: [...allErrors, { message: `Component ${options.component} not found` }],
+      projections: allProjections,
     };
   }
 
@@ -184,19 +201,19 @@ export function compileBundle(sources: readonly { source: string; path: string }
   if (target === 'react') {
     const backend = new ReactBackend({ componentRegistry: registry });
     const code = backend.generate(targetComponent);
-    return { component: targetComponent, components: allComponents, html: code, errors: allErrors };
+    return { component: targetComponent, components: allComponents, html: code, errors: allErrors, projections: allProjections };
   }
 
   if (target === 'vue') {
     const backend = new VueBackend({ componentRegistry: registry });
     const code = backend.generate(targetComponent);
-    return { component: targetComponent, components: allComponents, html: code, errors: allErrors };
+    return { component: targetComponent, components: allComponents, html: code, errors: allErrors, projections: allProjections };
   }
 
   const backend = new HtmlBackend({ componentRegistry: registry });
   const html = backend.generate(targetComponent);
 
-  return { component: targetComponent, components: allComponents, html, errors: allErrors };
+  return { component: targetComponent, components: allComponents, html, errors: allErrors, projections: allProjections };
 }
 
 export interface HtmlToAtsResult {

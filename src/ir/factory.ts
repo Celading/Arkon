@@ -32,6 +32,10 @@ import type {
   TemplateLiteralIR,
   UnknownIR,
   SourceLocation,
+  ComponentIndex,
+  BindingSummary,
+  LossEntry,
+  ProjectionPayload,
 } from './types.js';
 
 export function component(
@@ -384,4 +388,67 @@ export function thisExpr(): IdentifierIR {
 
 export function thisMember(property: string): MemberIR {
   return member(thisExpr(), property);
+}
+
+// ─── Projection Boundary (P12) ───
+
+export function componentIndex(ir: ComponentIR): ComponentIndex {
+  return {
+    name: ir.name,
+    sourcePath: ir.sourcePath,
+    sourceLocation: ir.sourceLocation,
+    exported: ir.metadata.isExported,
+    decorators: ir.metadata.decorators,
+    paramCount: ir.params.length,
+    localCount: ir.locals.length,
+    builderCount: ir.builders.length,
+    styleCount: ir.styles.length,
+    eventCount: ir.events.length,
+  };
+}
+
+export function bindingSummary(ir: ComponentIR): BindingSummary {
+  // Build monitor reverse-map: which locals are monitored by which methods
+  const monitorMap = new Map<string, string>();
+  for (const loc of ir.locals) {
+    if (loc.monitor) {
+      monitorMap.set(loc.name, loc.monitor);
+    }
+  }
+
+  return {
+    params: ir.params.map((p) => ({
+      name: p.name,
+      typeName: p.typeName,
+      isRequired: p.isRequired,
+      monitoredBy: monitorMap.get(p.name),
+    })),
+    locals: ir.locals.map((l) => ({
+      name: l.name,
+      typeName: l.typeName,
+      monitor: l.monitor,
+    })),
+    monitors: ir.locals
+      .filter((l) => l.monitor)
+      .map((l) => ({ field: l.name, method: l.monitor! })),
+  };
+}
+
+export function projectionPayload(
+  ir: ComponentIR,
+  options: {
+    parserName: 'ArkTsAstParser' | 'ArkTsParser';
+    preprocessed: boolean;
+    lossReport?: LossEntry[];
+  }
+): ProjectionPayload {
+  return {
+    componentIndex: componentIndex(ir),
+    bindingSummary: bindingSummary(ir),
+    lossReport: options.lossReport ?? [],
+    parserIdentity: {
+      name: options.parserName,
+      preprocessed: options.preprocessed,
+    },
+  };
 }
