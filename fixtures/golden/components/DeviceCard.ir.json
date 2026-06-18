@@ -125,9 +125,8 @@
                     "value": {
                       "kind": "call",
                       "callee": {
-                        "kind": "literal",
-                        "value": "$r",
-                        "literalType": "string"
+                        "kind": "identifier",
+                        "name": "$r"
                       },
                       "args": [
                         {
@@ -646,9 +645,17 @@
     ]
   },
   "sourcePath": "DeviceCard.ats",
+  "sourceLocation": {
+    "file": "DeviceCard.ats",
+    "startLine": 4,
+    "startColumn": 1,
+    "endLine": 35,
+    "endColumn": 2
+  },
   "params": [],
   "locals": [],
   "events": [],
+  "styles": [],
   "builders": [],
   "metadata": {
     "isExported": true,

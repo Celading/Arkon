@@ -226,9 +226,17 @@
     ]
   },
   "sourcePath": "StyleModifiers.ats",
+  "sourceLocation": {
+    "file": "StyleModifiers.ats",
+    "startLine": 1,
+    "startColumn": 1,
+    "endLine": 22,
+    "endColumn": 2
+  },
   "params": [],
   "locals": [],
   "events": [],
+  "styles": [],
   "builders": [],
   "metadata": {
     "isExported": true,

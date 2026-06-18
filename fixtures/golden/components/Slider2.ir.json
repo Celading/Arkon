@@ -55,16 +55,25 @@
               {
                 "kind": "arg",
                 "value": {
-                  "kind": "member",
-                  "object": {
+                  "kind": "call",
+                  "callee": {
                     "kind": "member",
                     "object": {
                       "kind": "identifier",
                       "name": "this"
                     },
-                    "property": "formatTip(this"
+                    "property": "formatTip"
                   },
-                  "property": "tipValue)"
+                  "args": [
+                    {
+                      "kind": "member",
+                      "object": {
+                        "kind": "identifier",
+                        "name": "this"
+                      },
+                      "property": "tipValue"
+                    }
+                  ]
                 }
               }
             ],
@@ -173,12 +182,16 @@
                       {
                         "key": "x",
                         "value": {
-                          "kind": "member",
-                          "object": {
-                            "kind": "identifier",
-                            "name": "this"
+                          "kind": "call",
+                          "callee": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "tipLeft"
                           },
-                          "property": "tipLeft()"
+                          "args": []
                         }
                       }
                     ]
@@ -192,16 +205,24 @@
                   {
                     "kind": "conditional",
                     "condition": {
-                      "kind": "member",
-                      "object": {
+                      "kind": "binary",
+                      "operator": "&&",
+                      "left": {
                         "kind": "member",
                         "object": {
                           "kind": "identifier",
                           "name": "this"
                         },
-                        "property": "showTip && this"
+                        "property": "showTip"
                       },
-                      "property": "tipVisible"
+                      "right": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "this"
+                        },
+                        "property": "tipVisible"
+                      }
                     },
                     "consequent": {
                       "kind": "literal",
@@ -345,12 +366,16 @@
                       {
                         "key": "y",
                         "value": {
-                          "kind": "member",
-                          "object": {
-                            "kind": "identifier",
-                            "name": "this"
+                          "kind": "call",
+                          "callee": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "trackTop"
                           },
-                          "property": "trackTop()"
+                          "args": []
                         }
                       }
                     ]
@@ -413,12 +438,16 @@
                         "kind": "binary",
                         "operator": "*",
                         "left": {
-                          "kind": "member",
-                          "object": {
-                            "kind": "identifier",
-                            "name": "this"
+                          "kind": "call",
+                          "callee": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "ratio"
                           },
-                          "property": "ratio()"
+                          "args": []
                         },
                         "right": {
                           "kind": "literal",
@@ -455,12 +484,16 @@
                       {
                         "key": "y",
                         "value": {
-                          "kind": "member",
-                          "object": {
-                            "kind": "identifier",
-                            "name": "this"
+                          "kind": "call",
+                          "callee": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "trackTop"
                           },
-                          "property": "trackTop()"
+                          "args": []
                         }
                       }
                     ]
@@ -550,23 +583,31 @@
                       {
                         "key": "x",
                         "value": {
-                          "kind": "member",
-                          "object": {
-                            "kind": "identifier",
-                            "name": "this"
+                          "kind": "call",
+                          "callee": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "thumbLeft"
                           },
-                          "property": "thumbLeft()"
+                          "args": []
                         }
                       },
                       {
                         "key": "y",
                         "value": {
-                          "kind": "member",
-                          "object": {
-                            "kind": "identifier",
-                            "name": "this"
+                          "kind": "call",
+                          "callee": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "thumbTop"
                           },
-                          "property": "thumbTop()"
+                          "args": []
                         }
                       }
                     ]
@@ -630,12 +671,16 @@
             "name": "height",
             "args": [
               {
-                "kind": "member",
-                "object": {
-                  "kind": "identifier",
-                  "name": "this"
+                "kind": "call",
+                "callee": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "identifier",
+                    "name": "this"
+                  },
+                  "property": "trackBoxHeight"
                 },
-                "property": "trackBoxHeight()"
+                "args": []
               }
             ]
           },
@@ -644,22 +689,57 @@
             "name": "onAreaChange",
             "args": [
               {
-                "kind": "binary",
-                "operator": ">",
-                "left": {
-                  "kind": "literal",
-                  "value": "(_, area) =",
-                  "literalType": "string"
-                },
-                "right": {
-                  "kind": "object",
-                  "properties": [
+                "kind": "arrow-function",
+                "params": [
+                  {
+                    "kind": "param",
+                    "name": "_",
+                    "isRequired": false
+                  },
+                  {
+                    "kind": "param",
+                    "name": "area",
+                    "isRequired": false
+                  }
+                ],
+                "body": {
+                  "kind": "block",
+                  "statements": [
                     {
-                      "key": "const width = Number(area.width)\n        this.trackWidth = width > 1 ? width",
-                      "value": {
-                        "kind": "literal",
-                        "value": 1,
-                        "literalType": "number"
+                      "kind": "binary",
+                      "operator": "=",
+                      "left": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "identifier",
+                          "name": "this"
+                        },
+                        "property": "trackWidth"
+                      },
+                      "right": {
+                        "kind": "conditional",
+                        "condition": {
+                          "kind": "binary",
+                          "operator": ">",
+                          "left": {
+                            "kind": "identifier",
+                            "name": "width"
+                          },
+                          "right": {
+                            "kind": "literal",
+                            "value": 1,
+                            "literalType": "number"
+                          }
+                        },
+                        "consequent": {
+                          "kind": "identifier",
+                          "name": "width"
+                        },
+                        "alternate": {
+                          "kind": "literal",
+                          "value": 1,
+                          "literalType": "number"
+                        }
                       }
                     }
                   ]
@@ -672,16 +752,17 @@
             "name": "onTouch",
             "args": [
               {
-                "kind": "binary",
-                "operator": ">",
-                "left": {
-                  "kind": "literal",
-                  "value": "(event: TouchEvent) =",
-                  "literalType": "string"
-                },
-                "right": {
-                  "kind": "object",
-                  "properties": []
+                "kind": "arrow-function",
+                "params": [
+                  {
+                    "kind": "param",
+                    "name": "event",
+                    "isRequired": false
+                  }
+                ],
+                "body": {
+                  "kind": "block",
+                  "statements": []
                 }
               }
             ]
@@ -704,95 +785,175 @@
     ]
   },
   "sourcePath": "Slider2.ats",
+  "sourceLocation": {
+    "file": "Slider2.ats",
+    "startLine": 3,
+    "startColumn": 1,
+    "endLine": 265,
+    "endColumn": 2
+  },
   "params": [
     {
       "kind": "param",
       "name": "value",
-      "isRequired": true
+      "typeName": "number",
+      "isRequired": true,
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 5,
+        "startColumn": 3,
+        "endLine": 5,
+        "endColumn": 32
+      }
     },
     {
       "kind": "param",
       "name": "min",
+      "typeName": "number",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": 0,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 6,
+        "startColumn": 3,
+        "endLine": 6,
+        "endColumn": 25
       }
     },
     {
       "kind": "param",
       "name": "max",
+      "typeName": "number",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": 100,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 7,
+        "startColumn": 3,
+        "endLine": 7,
+        "endColumn": 27
       }
     },
     {
       "kind": "param",
       "name": "holdMs",
+      "typeName": "number",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": 310,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 8,
+        "startColumn": 3,
+        "endLine": 8,
+        "endColumn": 30
       }
     },
     {
       "kind": "param",
       "name": "barHeight",
+      "typeName": "number",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": 6,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 9,
+        "startColumn": 3,
+        "endLine": 9,
+        "endColumn": 31
       }
     },
     {
       "kind": "param",
       "name": "thumbSize",
+      "typeName": "number",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": 14,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 10,
+        "startColumn": 3,
+        "endLine": 10,
+        "endColumn": 32
       }
     },
     {
       "kind": "param",
       "name": "tipMode",
+      "typeName": "number",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": 0,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 11,
+        "startColumn": 3,
+        "endLine": 11,
+        "endColumn": 29
       }
     },
     {
       "kind": "param",
       "name": "tipDuration",
+      "typeName": "number",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": 0,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 12,
+        "startColumn": 3,
+        "endLine": 12,
+        "endColumn": 33
       }
     },
     {
       "kind": "param",
       "name": "showTip",
+      "typeName": "boolean",
       "isRequired": false,
       "defaultValue": {
         "kind": "literal",
         "value": true,
         "literalType": "boolean"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 13,
+        "startColumn": 3,
+        "endLine": 13,
+        "endColumn": 33
       }
     },
     {
       "kind": "param",
       "name": "trackColor",
+      "typeName": "ResourceColor",
       "isRequired": false,
       "defaultValue": {
         "kind": "member",
@@ -801,11 +962,19 @@
           "name": "Style"
         },
         "property": "ColorsText3"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 14,
+        "startColumn": 3,
+        "endLine": 14,
+        "endColumn": 55
       }
     },
     {
       "kind": "param",
       "name": "selectedColor",
+      "typeName": "ResourceColor",
       "isRequired": false,
       "defaultValue": {
         "kind": "member",
@@ -814,11 +983,19 @@
           "name": "Style"
         },
         "property": "ColorsBg3"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 15,
+        "startColumn": 3,
+        "endLine": 15,
+        "endColumn": 56
       }
     },
     {
       "kind": "param",
       "name": "tipBgColor",
+      "typeName": "ResourceColor",
       "isRequired": false,
       "defaultValue": {
         "kind": "member",
@@ -827,11 +1004,19 @@
           "name": "Style"
         },
         "property": "ColorsText3"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 16,
+        "startColumn": 3,
+        "endLine": 16,
+        "endColumn": 55
       }
     },
     {
       "kind": "param",
       "name": "tipTextColor",
+      "typeName": "ResourceColor",
       "isRequired": false,
       "defaultValue": {
         "kind": "member",
@@ -840,6 +1025,13 @@
           "name": "Style"
         },
         "property": "ColorsBg2"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 17,
+        "startColumn": 3,
+        "endLine": 17,
+        "endColumn": 55
       }
     }
   ],
@@ -847,68 +1039,133 @@
     {
       "kind": "local",
       "name": "trackWidth",
+      "typeName": "number",
       "defaultValue": {
         "kind": "literal",
         "value": 1,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 20,
+        "startColumn": 3,
+        "endLine": 20,
+        "endColumn": 40
       }
     },
     {
       "kind": "local",
       "name": "downX",
+      "typeName": "number",
       "defaultValue": {
         "kind": "literal",
         "value": 0,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 21,
+        "startColumn": 3,
+        "endLine": 21,
+        "endColumn": 35
       }
     },
     {
       "kind": "local",
       "name": "currentX",
+      "typeName": "number",
       "defaultValue": {
         "kind": "literal",
         "value": 0,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 22,
+        "startColumn": 3,
+        "endLine": 22,
+        "endColumn": 38
       }
     },
     {
       "kind": "local",
       "name": "isPointerDown",
+      "typeName": "boolean",
       "defaultValue": {
         "kind": "literal",
         "value": false,
         "literalType": "boolean"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 23,
+        "startColumn": 3,
+        "endLine": 23,
+        "endColumn": 48
       }
     },
     {
       "kind": "local",
       "name": "isDragActive",
+      "typeName": "boolean",
       "defaultValue": {
         "kind": "literal",
         "value": false,
         "literalType": "boolean"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 24,
+        "startColumn": 3,
+        "endLine": 24,
+        "endColumn": 47
       }
     },
     {
       "kind": "local",
       "name": "tipVisible",
+      "typeName": "boolean",
       "defaultValue": {
         "kind": "literal",
         "value": false,
         "literalType": "boolean"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 25,
+        "startColumn": 3,
+        "endLine": 25,
+        "endColumn": 45
       }
     },
     {
       "kind": "local",
       "name": "tipValue",
+      "typeName": "number",
       "defaultValue": {
         "kind": "literal",
         "value": 0,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Slider2.ats",
+        "startLine": 26,
+        "startColumn": 3,
+        "endLine": 26,
+        "endColumn": 38
       }
     }
   ],
-  "events": [],
+  "events": [
+    {
+      "kind": "event-def",
+      "name": "onChange",
+      "paramTypes": [
+        "(value: number) => void"
+      ]
+    }
+  ],
+  "styles": [],
   "builders": [],
   "metadata": {
     "isExported": true,

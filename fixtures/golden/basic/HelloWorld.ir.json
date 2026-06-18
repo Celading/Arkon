@@ -92,19 +92,35 @@
     ]
   },
   "sourcePath": "HelloWorld.ats",
+  "sourceLocation": {
+    "file": "HelloWorld.ats",
+    "startLine": 1,
+    "startColumn": 1,
+    "endLine": 14,
+    "endColumn": 2
+  },
   "params": [],
   "locals": [
     {
       "kind": "local",
       "name": "message",
+      "typeName": "string",
       "defaultValue": {
         "kind": "literal",
         "value": "Hello, Arkon!",
         "literalType": "string"
+      },
+      "sourceLocation": {
+        "file": "HelloWorld.ats",
+        "startLine": 3,
+        "startColumn": 3,
+        "endLine": 3,
+        "endColumn": 43
       }
     }
   ],
   "events": [],
+  "styles": [],
   "builders": [],
   "metadata": {
     "isExported": true,

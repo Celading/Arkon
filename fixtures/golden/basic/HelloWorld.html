@@ -110,9 +110,33 @@
 </head>
 <body>
   <main class="preview-shell">
-  <div class="ark-node ark-column" style="width:100%;padding:16px">
-    <span class="ark-node ark-text" style="color:#333333;font-size:18px">Hello, Arkon!</span>
+  <div class="ark-node ark-column" style="display:flex;flex-direction:column;gap:16px;width:100%;padding:16px">
+    <span class="ark-node ark-text" style="color:#333333;font-size:18px" data-state-binding="this.message">Hello, Arkon!</span>
   </div>
   </main>
+  <script>
+    // Arkon Preview Runtime
+    const __state__ = {"message":"Hello, Arkon!"};
+    
+    function __updateState__(key, delta) {
+      if (typeof __state__[key] === 'number') {
+        __state__[key] += delta;
+      }
+      __render__();
+    }
+    
+    function __render__() {
+      // Re-render text nodes with state bindings
+      document.querySelectorAll('[data-state-binding]').forEach(el => {
+        const expr = el.getAttribute('data-state-binding');
+        if (expr) {
+          try {
+            const value = eval(expr.replace(/this./g, '__state__.'));
+            el.textContent = value;
+          } catch (e) {}
+        }
+      });
+    }
+  </script>
 </body>
 </html>

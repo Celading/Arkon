@@ -110,11 +110,35 @@
 </head>
 <body>
   <main class="preview-shell">
-  <div class="ark-node ark-column" style="padding:16px">
-    <button class="ark-node ark-button" style="background-color:color;border-radius:8px;padding:8px 16px 8px 16px">label</button>
-    <button class="ark-node ark-button" style="background-color:color;border-radius:8px;padding:8px 16px 8px 16px">label</button>
-    <button class="ark-node ark-button" style="background-color:color;border-radius:8px;padding:8px 16px 8px 16px">label</button>
+  <div class="ark-node ark-column" style="display:flex;flex-direction:column;gap:12px;padding:16px">
+    <button class="ark-node ark-button" style="background-color:#007AFF;border-radius:8px;padding:8px 16px 8px 16px">Primary Action</button>
+    <button class="ark-node ark-button" style="background-color:#5856D6;border-radius:8px;padding:8px 16px 8px 16px">Secondary Action</button>
+    <button class="ark-node ark-button" style="background-color:#FF3B30;border-radius:8px;padding:8px 16px 8px 16px">Destructive</button>
   </div>
   </main>
+  <script>
+    // Arkon Preview Runtime
+    const __state__ = {"theme":"dark"};
+    
+    function __updateState__(key, delta) {
+      if (typeof __state__[key] === 'number') {
+        __state__[key] += delta;
+      }
+      __render__();
+    }
+    
+    function __render__() {
+      // Re-render text nodes with state bindings
+      document.querySelectorAll('[data-state-binding]').forEach(el => {
+        const expr = el.getAttribute('data-state-binding');
+        if (expr) {
+          try {
+            const value = eval(expr.replace(/this./g, '__state__.'));
+            el.textContent = value;
+          } catch (e) {}
+        }
+      });
+    }
+  </script>
 </body>
 </html>

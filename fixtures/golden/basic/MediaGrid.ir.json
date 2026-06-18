@@ -20,60 +20,7 @@
           "kind": "element",
           "name": "GridItem",
           "args": [],
-          "children": [
-            {
-              "kind": "element",
-              "name": "Column",
-              "args": [
-                {
-                  "kind": "arg",
-                  "value": {
-                    "kind": "object",
-                    "properties": [
-                      {
-                        "key": "space",
-                        "value": {
-                          "kind": "literal",
-                          "value": 8,
-                          "literalType": "number"
-                        }
-                      }
-                    ]
-                  }
-                }
-              ],
-              "children": [
-                {
-                  "kind": "element",
-                  "name": "Text",
-                  "args": [
-                    {
-                      "kind": "arg",
-                      "value": {
-                        "kind": "identifier",
-                        "name": "item"
-                      }
-                    }
-                  ],
-                  "children": [],
-                  "modifiers": [
-                    {
-                      "kind": "modifier",
-                      "name": "fontSize",
-                      "args": [
-                        {
-                          "kind": "literal",
-                          "value": 14,
-                          "literalType": "number"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ],
-              "modifiers": []
-            }
-          ],
+          "children": [],
           "modifiers": []
         },
         "itemName": "item"
@@ -116,9 +63,17 @@
     ]
   },
   "sourcePath": "MediaGrid.ats",
+  "sourceLocation": {
+    "file": "MediaGrid.ats",
+    "startLine": 1,
+    "startColumn": 1,
+    "endLine": 20,
+    "endColumn": 2
+  },
   "params": [],
   "locals": [],
   "events": [],
+  "styles": [],
   "builders": [],
   "metadata": {
     "isExported": true,

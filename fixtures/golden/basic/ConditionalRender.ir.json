@@ -120,28 +120,52 @@
     ]
   },
   "sourcePath": "ConditionalRender.ats",
+  "sourceLocation": {
+    "file": "ConditionalRender.ats",
+    "startLine": 1,
+    "startColumn": 1,
+    "endLine": 18,
+    "endColumn": 2
+  },
   "params": [],
   "locals": [
     {
       "kind": "local",
       "name": "isLoggedIn",
+      "typeName": "boolean",
       "defaultValue": {
         "kind": "literal",
         "value": false,
         "literalType": "boolean"
+      },
+      "sourceLocation": {
+        "file": "ConditionalRender.ats",
+        "startLine": 3,
+        "startColumn": 3,
+        "endLine": 3,
+        "endColumn": 37
       }
     },
     {
       "kind": "local",
       "name": "userName",
+      "typeName": "string",
       "defaultValue": {
         "kind": "literal",
         "value": "Guest",
         "literalType": "string"
+      },
+      "sourceLocation": {
+        "file": "ConditionalRender.ats",
+        "startLine": 4,
+        "startColumn": 3,
+        "endLine": 4,
+        "endColumn": 36
       }
     }
   ],
   "events": [],
+  "styles": [],
   "builders": [],
   "metadata": {
     "isExported": true,

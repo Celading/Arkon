@@ -102,16 +102,24 @@
                 "name": "onClick",
                 "args": [
                   {
-                    "kind": "binary",
-                    "operator": ">",
-                    "left": {
-                      "kind": "literal",
-                      "value": "() =",
-                      "literalType": "string"
-                    },
-                    "right": {
-                      "kind": "object",
-                      "properties": []
+                    "kind": "arrow-function",
+                    "params": [],
+                    "body": {
+                      "kind": "block",
+                      "statements": [
+                        {
+                          "kind": "unary",
+                          "operator": "--",
+                          "operand": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "count"
+                          }
+                        }
+                      ]
                     }
                   }
                 ]
@@ -138,16 +146,24 @@
                 "name": "onClick",
                 "args": [
                   {
-                    "kind": "binary",
-                    "operator": ">",
-                    "left": {
-                      "kind": "literal",
-                      "value": "() =",
-                      "literalType": "string"
-                    },
-                    "right": {
-                      "kind": "object",
-                      "properties": []
+                    "kind": "arrow-function",
+                    "params": [],
+                    "body": {
+                      "kind": "block",
+                      "statements": [
+                        {
+                          "kind": "unary",
+                          "operator": "++",
+                          "operand": {
+                            "kind": "member",
+                            "object": {
+                              "kind": "identifier",
+                              "name": "this"
+                            },
+                            "property": "count"
+                          }
+                        }
+                      ]
                     }
                   }
                 ]
@@ -173,19 +189,35 @@
     ]
   },
   "sourcePath": "Counter.ats",
+  "sourceLocation": {
+    "file": "Counter.ats",
+    "startLine": 1,
+    "startColumn": 1,
+    "endLine": 20,
+    "endColumn": 2
+  },
   "params": [],
   "locals": [
     {
       "kind": "local",
       "name": "count",
+      "typeName": "number",
       "defaultValue": {
         "kind": "literal",
         "value": 0,
         "literalType": "number"
+      },
+      "sourceLocation": {
+        "file": "Counter.ats",
+        "startLine": 3,
+        "startColumn": 3,
+        "endLine": 3,
+        "endColumn": 27
       }
     }
   ],
   "events": [],
+  "styles": [],
   "builders": [],
   "metadata": {
     "isExported": true,

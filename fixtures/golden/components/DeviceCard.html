@@ -110,24 +110,24 @@
 </head>
 <body>
   <main class="preview-shell">
-  <div class="ark-node ark-column" style="background-color:;width:100%;border-radius:6px;overflow:hidden">
-    <div class="ark-node ark-column" style="background:undefined">
-      <div class="ark-node ark-row" style="padding:10px 0px 10px 0px">
+  <div class="ark-node ark-column" style="display:flex;flex-direction:column;background-color:;width:100%;border-radius:6px;overflow:hidden">
+    <div class="ark-node ark-column" style="display:flex;flex-direction:column;background:undefined">
+      <div class="ark-node ark-row" style="display:flex;flex-direction:row;align-items:center;padding:10px 0px 10px 0px">
         <span class="ark-node ark-text" style="color:#f8f8f8;font-size:16px">Xiaoyi AISpeak 2</span>
       </div>
       <hr class="ark-node ark-divider" style="background-color:#c8c8c8" />
-      <div class="ark-node ark-column">
+      <div class="ark-node ark-column" style="display:flex;flex-direction:column">
         <div class="ark-node ark-image" style="min-height:130px"><span>image</span></div>
       </div>
     </div>
-    <div class="ark-node ark-column">
-      <div class="ark-node ark-row" style="width:100%;padding:8px">
+    <div class="ark-node ark-column" style="display:flex;flex-direction:column">
+      <div class="ark-node ark-row" style="display:flex;flex-direction:row;align-items:center;gap:12px;width:100%;padding:8px">
         <button class="ark-node ark-button" style="background-color:transparent;border-radius:0px;background:linear-gradient(180deg, #1f1f1f, #333333)">
           <span class="ark-node ark-symbol-glyph" style="color:#f8f8f8;font-size:32px;padding:12px">radio</span>
         </button>
         <span class="ark-node ark-text" style="color:#f8f8f8;font-size:16px">中国之声 FM90.0</span>
       </div>
-      <div class="ark-node ark-row" style="width:100%;padding:8px">
+      <div class="ark-node ark-row" style="display:flex;flex-direction:row;align-items:center;width:100%;padding:8px">
         <button class="ark-node ark-button" style="background-color:transparent">
           <span class="ark-node ark-symbol-glyph" style="color:#f8f8f8;font-size:20px;padding:10px">speaker</span>
         </button>
@@ -136,5 +136,29 @@
     </div>
   </div>
   </main>
+  <script>
+    // Arkon Preview Runtime
+    const __state__ = {};
+    
+    function __updateState__(key, delta) {
+      if (typeof __state__[key] === 'number') {
+        __state__[key] += delta;
+      }
+      __render__();
+    }
+    
+    function __render__() {
+      // Re-render text nodes with state bindings
+      document.querySelectorAll('[data-state-binding]').forEach(el => {
+        const expr = el.getAttribute('data-state-binding');
+        if (expr) {
+          try {
+            const value = eval(expr.replace(/this./g, '__state__.'));
+            el.textContent = value;
+          } catch (e) {}
+        }
+      });
+    }
+  </script>
 </body>
 </html>

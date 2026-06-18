@@ -93,19 +93,35 @@
     ]
   },
   "sourcePath": "BuilderExample.ats",
+  "sourceLocation": {
+    "file": "BuilderExample.ats",
+    "startLine": 1,
+    "startColumn": 1,
+    "endLine": 21,
+    "endColumn": 2
+  },
   "params": [],
   "locals": [
     {
       "kind": "local",
       "name": "theme",
+      "typeName": "string",
       "defaultValue": {
         "kind": "literal",
         "value": "dark",
         "literalType": "string"
+      },
+      "sourceLocation": {
+        "file": "BuilderExample.ats",
+        "startLine": 3,
+        "startColumn": 3,
+        "endLine": 3,
+        "endColumn": 32
       }
     }
   ],
   "events": [],
+  "styles": [],
   "builders": [
     {
       "kind": "builder",
@@ -194,11 +210,13 @@
         {
           "kind": "param",
           "name": "label",
+          "typeName": "string",
           "isRequired": false
         },
         {
           "kind": "param",
           "name": "color",
+          "typeName": "string",
           "isRequired": false,
           "defaultValue": {
             "kind": "literal",
