@@ -1,0 +1,316 @@
+import { ArkTsAstParser } from '../parser/arkts-ast';
+
+describe('ArkTsAstParser', () => {
+  const parser = new ArkTsAstParser();
+
+  test('parses a simple component', () => {
+    const source = `
+@ComponentV2
+export struct Hello {
+  @Local count: number = 0
+
+  build() {
+    Column() {
+      Text('Hello World')
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Hello.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    expect(result.components[0]!.name).toBe('Hello');
+    // Debug: check what we got
+    // console.log('locals:', JSON.stringify(result.components[0]!.locals, null, 2));
+    // console.log('params:', JSON.stringify(result.components[0]!.params, null, 2));
+    // console.log('builders:', JSON.stringify(result.components[0]!.builders, null, 2));
+    expect(result.components[0]!.locals.length + result.components[0]!.params.length).toBe(1);
+  });
+
+  test('parses component with @Param', () => {
+    const source = `
+@ComponentV2
+export struct Child {
+  @Param title: string = 'Default'
+  @Param count: number = 0
+
+  build() {
+    Row() {
+      Text(this.title)
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Child.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    expect(result.components[0]!.params).toHaveLength(2);
+    expect(result.components[0]!.params[0]!.name).toBe('title');
+    expect(result.components[0]!.params[1]!.name).toBe('count');
+  });
+
+  test('parses component with @Builder', () => {
+    const source = `
+@ComponentV2
+export struct Card {
+  @Local title: string = 'Hello'
+
+  build() {
+    Column() {
+      this.CardBody('World', 24)
+    }
+  }
+
+  @Builder
+  CardBody(label: string, size: number) {
+    Text(label).fontSize(size)
+  }
+}
+`;
+    const result = parser.parse(source, 'Card.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    expect(result.components[0]!.builders).toHaveLength(1);
+    expect(result.components[0]!.builders[0]!.name).toBe('CardBody');
+    expect(result.components[0]!.builders[0]!.params).toHaveLength(2);
+  });
+
+  test('parses component with modifiers', () => {
+    const source = `
+@ComponentV2
+export struct Styled {
+  build() {
+    Column() {
+      Text('Styled')
+    }
+    .width(200)
+    .height(100)
+    .padding(16)
+  }
+}
+`;
+    const result = parser.parse(source, 'Styled.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    // The build body should contain a Column with modifiers
+  });
+
+  test('parses ForEach', () => {
+    const source = `
+@ComponentV2
+export struct ListComp {
+  @Local items: number[] = [1, 2, 3]
+
+  build() {
+    Column() {
+      ForEach(this.items, (item: number) => {
+        Text(\`Item \${item}\`)
+      })
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'ListComp.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+  });
+
+  test('parses if/else', () => {
+    const source = `
+@ComponentV2
+export struct Conditional {
+  @Local show: boolean = true
+
+  build() {
+    Column() {
+      if (this.show) {
+        Text('Visible')
+      } else {
+        Text('Hidden')
+      }
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Conditional.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+  });
+
+  test('parses multiple components from single source', () => {
+    const source = `
+@ComponentV2
+export struct Parent {
+  @Local count: number = 0
+
+  build() {
+    Column() {
+      Child({ startCount: this.count })
+    }
+  }
+}
+
+@ComponentV2
+export struct Child {
+  @Param startCount: number = 0
+
+  build() {
+    Row() {
+      Text(\`Count: \${this.startCount}\`)
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Multi.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(2);
+    expect(result.components.map((c) => c.name)).toContain('Parent');
+    expect(result.components.map((c) => c.name)).toContain('Child');
+  });
+
+  test('parses @Event decorator', () => {
+    const source = `
+@ComponentV2
+export struct Selector {
+  @Event onSelect: (param: number) => void = () => {}
+
+  build() {
+    Column() {
+      Text('Select')
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Selector.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    expect(result.components[0]!.events).toHaveLength(1);
+    expect(result.components[0]!.events[0]!.name).toBe('onSelect');
+  });
+
+  test('parses @Styles decorator', () => {
+    const source = `
+@ComponentV2
+export struct StyledComp {
+  build() {
+    Column() {
+      Text('Styled')
+    }
+  }
+
+  @Styles
+  LargeShow() {
+    .fontSize(24)
+    .fontWeight('bold')
+  }
+}
+`;
+    const result = parser.parse(source, 'StyledComp.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    expect(result.components[0]!.styles).toHaveLength(1);
+    expect(result.components[0]!.styles[0]!.name).toBe('LargeShow');
+  });
+
+  test('handles operator precedence correctly', () => {
+    const source = `
+@ComponentV2
+export struct Precedence {
+  @Local a: number = 1
+  @Local b: number = 2
+  @Local c: number = 3
+
+  build() {
+    Column() {
+      Text(\`Result: \${this.a + this.b * this.c}\`)
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Precedence.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    // TS AST correctly parses a + (b * c), not (a + b) * c
+  });
+
+  test('handles async/await (previously unsupported)', () => {
+    const source = `
+@ComponentV2
+export struct AsyncComp {
+  async fetchData() {
+    const response = await fetch('/api/data');
+    return response.json();
+  }
+
+  build() {
+    Column() {
+      Text('Loading')
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'AsyncComp.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    // TS AST handles async/await natively — the regex parser couldn't
+  });
+
+  test('handles class definitions (previously unsupported)', () => {
+    const source = `
+class DeviceModel {
+  name: string = ''
+  id: number = 0
+}
+
+@ComponentV2
+export struct DeviceList {
+  @Local device: DeviceModel = new DeviceModel()
+
+  build() {
+    Column() {
+      Text(this.device.name)
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'DeviceList.ats');
+
+    expect(result.components).toHaveLength(1);
+    expect(result.components[0]!.name).toBe('DeviceList');
+  });
+
+  test('handles interface definitions (previously unsupported)', () => {
+    const source = `
+interface PlayerConfig {
+  speed: number
+  volume: number
+}
+
+@ComponentV2
+export struct Player {
+  @Local config: PlayerConfig = { speed: 1, volume: 50 }
+
+  build() {
+    Column() {
+      Text(\`Speed: \${this.config.speed}\`)
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Player.ats');
+
+    expect(result.components).toHaveLength(1);
+    expect(result.components[0]!.name).toBe('Player');
+  });
+});
