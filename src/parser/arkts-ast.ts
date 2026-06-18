@@ -505,6 +505,46 @@ export class ArkTsAstParser {
         }
       }
 
+      // Brace-only component syntax: "Column { ... }" is equivalent to "Column() { ... }"
+      // TS parser splits this into ExpressionStatement(Identifier) + Block
+      if (ts.isExpressionStatement(stmt) && ts.isIdentifier(stmt.expression)) {
+        const componentName = stmt.expression.text;
+
+        // Skip JS/TS keywords that have their own statement forms
+        if (!this.isStatementKeyword(componentName) && i + 1 < stmts.length && ts.isBlock(stmts[i + 1])) {
+          const bodyBlock = stmts[i + 1] as ts.Block;
+          i += 2;
+
+          // Collect trailing modifier chain statements
+          const trailingModifiers: Array<{ name: string; args: ExprIR[] }> = [];
+          while (i < stmts.length) {
+            const next = stmts[i]!;
+            if (ts.isExpressionStatement(next) && this.isModifierChainOnly(next.expression, sourceFile)) {
+              const { callee, modifierCalls } = this.flattenCallChain(next.expression, sourceFile);
+              if (ts.isCallExpression(callee) && ts.isIdentifier(callee.expression)) {
+                const modName = callee.expression.getText(sourceFile);
+                const modArgs = callee.arguments.map((a) => this.parseExpr(a, sourceFile));
+                trailingModifiers.push({ name: modName, args: modArgs });
+              }
+              trailingModifiers.push(...modifierCalls);
+              i++;
+            } else {
+              break;
+            }
+          }
+
+          const bodyChildren: NodeIR[] = this.parseBodyStatements(bodyBlock.statements, sourceFile);
+          const modifiers = trailingModifiers.map((m) => modifier(m.name, m.args));
+
+          if (NATIVE_COMPONENTS.has(componentName)) {
+            children.push(element(componentName, { args: [], modifiers, children: bodyChildren }));
+          } else {
+            children.push(componentCall(componentName, { props: [], modifiers, children: bodyChildren }));
+          }
+          continue;
+        }
+      }
+
       // Default: parse statement normally
       const node = this.parseStatement(stmt, sourceFile);
       if (node) children.push(node);
@@ -521,6 +561,17 @@ export class ArkTsAstParser {
       return result.children;
     }
     return [result];
+  }
+
+  /** Check if a name is a JS/TS keyword that has its own statement form */
+  private isStatementKeyword(name: string): boolean {
+    const keywords = new Set([
+      'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'default',
+      'try', 'catch', 'finally', 'throw', 'return', 'break', 'continue',
+      'var', 'let', 'const', 'function', 'class', 'interface', 'enum',
+      'type', 'import', 'export', 'with', 'debugger',
+    ]);
+    return keywords.has(name);
   }
 
   /** Check if an expression is purely a modifier chain (no component call at the base) */

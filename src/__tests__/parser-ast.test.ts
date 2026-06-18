@@ -313,4 +313,149 @@ export struct Player {
     expect(result.components).toHaveLength(1);
     expect(result.components[0]!.name).toBe('Player');
   });
+
+  test('brace-only component syntax: Column { ... } equivalent to Column() { ... }', () => {
+    const source = `
+@ComponentV2
+export struct BraceOnly {
+  build() {
+    Column {
+      Text('Hello')
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'BraceOnly.ats');
+
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    const build = result.components[0]!.build;
+    expect(build.kind).toBe('element');
+    if (build.kind === 'element') {
+      expect(build.name).toBe('Column');
+      expect(build.args).toHaveLength(0);
+      expect(build.children).toHaveLength(1);
+    }
+  });
+
+  test('brace-only syntax with nested components', () => {
+    const source = `
+@ComponentV2
+export struct NestedBrace {
+  build() {
+    Column {
+      Row {
+        Text('Left')
+        Text('Right')
+      }
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'NestedBrace.ats');
+
+    expect(result.errors).toHaveLength(0);
+    const build = result.components[0]!.build;
+    expect(build.kind).toBe('element');
+    if (build.kind === 'element') {
+      expect(build.name).toBe('Column');
+      const row = build.children[0]!;
+      expect(row.kind).toBe('element');
+      if (row.kind === 'element') {
+        expect(row.name).toBe('Row');
+        expect(row.children).toHaveLength(2);
+      }
+    }
+  });
+
+  test('brace-only syntax with custom component call', () => {
+    const source = `
+@ComponentV2
+export struct Parent {
+  build() {
+    Column {
+      MyCard {
+        Text('inner')
+      }
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Parent.ats');
+
+    expect(result.errors).toHaveLength(0);
+    const build = result.components[0]!.build;
+    expect(build.kind).toBe('element');
+    if (build.kind === 'element') {
+      const card = build.children[0]!;
+      expect(card.kind).toBe('component-call');
+      if (card.kind === 'component-call') {
+        expect(card.componentName).toBe('MyCard');
+        expect(card.props).toHaveLength(0);
+      }
+    }
+  });
+
+  test('brace-only syntax with trailing modifiers', () => {
+    const source = `
+@ComponentV2
+export struct BraceModifier {
+  build() {
+    Column {
+      Text('styled')
+    }
+    .width(100)
+    .height(50)
+  }
+}
+`;
+    const result = parser.parse(source, 'BraceModifier.ats');
+
+    expect(result.errors).toHaveLength(0);
+    const build = result.components[0]!.build;
+    expect(build.kind).toBe('element');
+    if (build.kind === 'element') {
+      expect(build.name).toBe('Column');
+      expect(build.modifiers).toHaveLength(2);
+      expect(build.modifiers[0]!.name).toBe('width');
+      expect(build.modifiers[1]!.name).toBe('height');
+    }
+  });
+
+  test('brace-only and parenthesized syntax produce identical IR', () => {
+    const sourceBrace = `
+@ComponentV2
+export struct Brace {
+  build() {
+    Column {
+      Text('hello')
+    }
+  }
+}
+`;
+    const sourceParen = `
+@ComponentV2
+export struct Paren {
+  build() {
+    Column() {
+      Text('hello')
+    }
+  }
+}
+`;
+    const resultBrace = parser.parse(sourceBrace, 'Brace.ats');
+    const resultParen = parser.parse(sourceParen, 'Paren.ats');
+
+    const braceBuild = resultBrace.components[0]!.build;
+    const parenBuild = resultParen.components[0]!.build;
+
+    // Same structure, only name differs
+    expect(braceBuild.kind).toBe(parenBuild.kind);
+    if (braceBuild.kind === 'element' && parenBuild.kind === 'element') {
+      expect(braceBuild.name).toBe(parenBuild.name);
+      expect(braceBuild.args).toHaveLength(parenBuild.args.length);
+      expect(braceBuild.children).toHaveLength(parenBuild.children.length);
+      expect(braceBuild.modifiers).toHaveLength(parenBuild.modifiers.length);
+    }
+  });
 });
