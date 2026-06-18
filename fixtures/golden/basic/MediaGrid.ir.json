@@ -68,7 +68,8 @@
     "startLine": 1,
     "startColumn": 1,
     "endLine": 20,
-    "endColumn": 2
+    "endColumn": 2,
+    "origin": "preprocessed"
   },
   "params": [],
   "locals": [],

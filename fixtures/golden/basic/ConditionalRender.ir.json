@@ -125,7 +125,8 @@
     "startLine": 1,
     "startColumn": 1,
     "endLine": 18,
-    "endColumn": 2
+    "endColumn": 2,
+    "origin": "preprocessed"
   },
   "params": [],
   "locals": [
@@ -143,7 +144,8 @@
         "startLine": 3,
         "startColumn": 3,
         "endLine": 3,
-        "endColumn": 37
+        "endColumn": 37,
+        "origin": "preprocessed"
       }
     },
     {
@@ -160,7 +162,8 @@
         "startLine": 4,
         "startColumn": 3,
         "endLine": 4,
-        "endColumn": 36
+        "endColumn": 36,
+        "origin": "preprocessed"
       }
     }
   ],
