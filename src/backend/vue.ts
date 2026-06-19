@@ -1,4 +1,4 @@
-import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ComponentCallIR, BuilderCallIR, ForEachIR, IfIR, BuilderIR } from '../ir/types.js';
+import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ComponentCallIR, BuilderCallIR, ForEachIR, IfIR, BuilderIR, WebUIMetadata } from '../ir/types.js';
 import { isStyleModifier, isEventModifier } from '../ir/types.js';
 import { globals, resolveGlobal } from '../ir/globals.js';
 
@@ -56,7 +56,19 @@ export class VueBackend {
       }
     }
 
-    const template = this.renderNode(component.build, 1);
+    let template = this.renderNode(component.build, 1);
+
+    // Inject component-level WebUI metadata into the root element
+    if (component.webui) {
+      const compWebuiAttrs = this.renderWebuiAttrs(component.webui);
+      if (compWebuiAttrs.length > 0) {
+        const tagEnd = template.indexOf('>');
+        if (tagEnd !== -1) {
+          template = template.slice(0, tagEnd) + ' ' + compWebuiAttrs.join('') + template.slice(tagEnd);
+        }
+      }
+    }
+
     const script = this.generateScript(component);
 
     return `<template>
@@ -235,7 +247,7 @@ ${script}
         if (i < node.args.length && node.args[i]) {
           value = this.evalExpr(node.args[i]);
         } else if (param.defaultValue !== undefined && param.defaultValue !== null) {
-          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as unknown as Record<string, unknown>)
             ? this.evalExpr(param.defaultValue as ExprIR)
             : this.parseLiteral(param.defaultValue);
         }
@@ -263,7 +275,7 @@ ${script}
     const props: string[] = [];
     for (const prop of node.props) {
       const value = this.exprToCode(prop.value);
-      props.push(`:${prop.key}="${value}"`);
+      props.push(`:${prop.name}="${value}"`);
     }
 
     const propsStr = props.length > 0 ? ' ' + props.join(' ') : '';
@@ -287,7 +299,7 @@ ${script}
 
     for (const param of comp.params) {
       if (param.defaultValue !== undefined && param.defaultValue !== null) {
-        const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+        const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as unknown as Record<string, unknown>)
           ? this.evalExpr(param.defaultValue as ExprIR)
           : this.parseLiteral(param.defaultValue);
         this.componentParams.set(param.name, defaultVal);
@@ -297,8 +309,8 @@ ${script}
 
     for (const prop of call.props) {
       const value = this.evalExpr(prop.value);
-      this.componentParams.set(prop.key, value);
-      this.componentLocals.set(prop.key, value);
+      this.componentParams.set(prop.name, value);
+      this.componentLocals.set(prop.name, value);
     }
 
     for (const builder of comp.builders) {
@@ -337,6 +349,11 @@ ${script}
         .map(([k, v]) => `${k}: ${v}`)
         .join('; ');
       props.push(`style="${styleStr}"`);
+    }
+
+    // Emit data-arkon-* attributes for WebUI metadata
+    if (element.webui) {
+      props.push(...this.renderWebuiAttrs(element.webui));
     }
 
     if (props.length === 0) {
@@ -594,7 +611,7 @@ ${script}
     }
 
     if (objName === 'Style') {
-      return (globals.Style as Record<string, unknown>)[expr.property];
+      return (globals.Style as unknown as Record<string, unknown>)[expr.property];
     }
 
     if (objName === 'Color') {
@@ -603,7 +620,7 @@ ${script}
 
     const obj = this.evalExpr(expr.object);
     if (typeof obj === 'object' && obj !== null && expr.property in obj) {
-      return (obj as Record<string, unknown>)[expr.property];
+      return (obj as unknown as Record<string, unknown>)[expr.property];
     }
     return `${String(obj)}.${expr.property}`;
   }
@@ -676,5 +693,55 @@ ${script}
       return mapping[String(value)] || String(value);
     }
     return String(value);
+  }
+
+  private renderWebuiAttrs(webui: WebUIMetadata): string[] {
+    const attrs: string[] = [];
+
+    if (webui.identity) {
+      if ('componentId' in webui.identity && webui.identity.componentId) {
+        attrs.push(`data-arkon-component-id="${webui.identity.componentId}"`);
+      }
+      if ('stableName' in webui.identity && webui.identity.stableName) {
+        attrs.push(`data-arkon-stable-name="${webui.identity.stableName}"`);
+      }
+      if ('sourceKey' in webui.identity && webui.identity.sourceKey) {
+        attrs.push(`data-arkon-source-key="${webui.identity.sourceKey}"`);
+      }
+      if ('nodeId' in webui.identity && webui.identity.nodeId) {
+        attrs.push(`data-arkon-node-id="${webui.identity.nodeId}"`);
+      }
+      if ('key' in webui.identity && webui.identity.key) {
+        attrs.push(`data-arkon-key="${webui.identity.key}"`);
+      }
+    }
+
+    if (webui.renderMode) {
+      attrs.push(`data-arkon-render-mode="${webui.renderMode}"`);
+    }
+
+    if (webui.actions && webui.actions.length > 0) {
+      const actionNames = webui.actions.map(a => a.name).join(',');
+      attrs.push(`data-arkon-actions="${actionNames}"`);
+      for (const action of webui.actions) {
+        if (action.event) {
+          attrs.push(`data-arkon-action-${action.name}-event="${action.event}"`);
+        }
+      }
+    }
+
+    if (webui.island) {
+      if (webui.island.islandId) {
+        attrs.push(`data-arkon-island-id="${webui.island.islandId}"`);
+      }
+      if (webui.island.resumeKey) {
+        attrs.push(`data-arkon-resume-key="${webui.island.resumeKey}"`);
+      }
+      if (webui.island.activation) {
+        attrs.push(`data-arkon-activation="${webui.island.activation}"`);
+      }
+    }
+
+    return attrs;
   }
 }

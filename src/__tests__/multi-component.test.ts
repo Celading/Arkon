@@ -1,8 +1,8 @@
-import { compileBundle } from '../index';
-import { ArkTsParser } from '../parser/arkts';
-import { HtmlBackend } from '../backend/html';
-import { ReactBackend } from '../backend/react';
-import { VueBackend } from '../backend/vue';
+import { compileBundle } from '../index.js';
+import { ArkTsParser } from '../parser/arkts.js';
+import { HtmlBackend } from '../backend/html.js';
+import { ReactBackend } from '../backend/react.js';
+import { VueBackend } from '../backend/vue.js';
 
 describe('Multi-component bundle compilation', () => {
   const parentSource = `
@@ -45,8 +45,8 @@ export struct Child {
 
     expect(result.errors).toHaveLength(0);
     expect(result.components).toHaveLength(2);
-    expect(result.components.map((c) => c.name)).toContain('Parent');
-    expect(result.components.map((c) => c.name)).toContain('Child');
+    expect(result.components.map((c: { name: string }) => c.name)).toContain('Parent');
+    expect(result.components.map((c: { name: string }) => c.name)).toContain('Child');
   });
 
   test('compileBundle inlines Child component into Parent HTML', () => {

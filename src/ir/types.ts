@@ -57,11 +57,62 @@ export interface ProjectionPayload {
     name: 'ArkTsAstParser' | 'ArkTsParser';
     preprocessed: boolean;
   };
+  webui?: WebUIProjection;
 }
 
 // ─── Parser Evidence Bundle (P12) ───
 // Debug/diagnostic payload for regression, golden diff, and
 // future backend/importer diagnosis.
+
+// ─── WebUI IR Extension (P13) ───
+// Stable IR-level surface for downstream consumers (IgniteKit.WebUI, etc.)
+// that need component/node identity, render mode, action placeholders,
+// and island/resume metadata — without depending on parser-private detail
+// or backend-specific output format.
+
+export type RenderMode = 'static' | 'serverDriven' | 'island' | 'clientRuntime';
+
+export interface ComponentIdentity {
+  readonly componentId?: string;
+  readonly stableName?: string;
+  readonly sourceKey?: string;
+}
+
+export interface NodeIdentity {
+  readonly nodeId?: string;
+  readonly key?: string;
+  readonly sourceKey?: string;
+}
+
+export interface ActionDescriptor {
+  readonly name: string;
+  readonly event?: string;
+  readonly payloadHint?: string;
+  readonly permissionHint?: string;
+  readonly sessionPolicy?: 'required' | 'optional' | 'none';
+  readonly idempotency?: 'required' | 'optional' | 'none';
+}
+
+export interface IslandDescriptor {
+  readonly islandId?: string;
+  readonly resumeKey?: string;
+  readonly activation?: 'none' | 'visible' | 'interaction' | 'manual';
+}
+
+export interface WebUIMetadata {
+  readonly identity?: ComponentIdentity | NodeIdentity;
+  readonly renderMode?: RenderMode;
+  readonly actions?: readonly ActionDescriptor[];
+  readonly island?: IslandDescriptor;
+}
+
+export interface WebUIProjection {
+  readonly componentIdentity: ComponentIdentity;
+  readonly renderMode?: RenderMode;
+  readonly nodeIdentities: readonly NodeIdentity[];
+  readonly actionDescriptors: readonly ActionDescriptor[];
+  readonly islandDescriptors: readonly IslandDescriptor[];
+}
 
 export interface ParserEvidence {
   /** Which parser produced this evidence */
@@ -104,6 +155,7 @@ export interface ComponentIR {
   readonly builders: readonly BuilderIR[];
   readonly build: NodeIR;
   readonly metadata: ComponentMetadata;
+  readonly webui?: WebUIMetadata;
 }
 
 export interface ParamIR {
@@ -159,6 +211,7 @@ export type NodeIR =
 interface BaseNodeIR {
   readonly kind: string;
   readonly sourceLocation?: SourceLocation;
+  readonly webui?: WebUIMetadata;
 }
 
 export interface ElementIR extends BaseNodeIR {

@@ -15,6 +15,13 @@ import type {
   LossEntry,
   ParserEvidence,
   ParserDiagnostic,
+  PropIR,
+  WebUIMetadata,
+  ComponentIdentity,
+  NodeIdentity,
+  ActionDescriptor,
+  IslandDescriptor,
+  RenderMode,
 } from '../ir/types.js';
 import {
   component,
@@ -38,6 +45,11 @@ import {
   eventDef,
   style,
   projectionPayload,
+  webuiMetadata,
+  componentIdentity,
+  actionDescriptor,
+  islandDescriptor,
+  nodeIdentity,
 } from '../ir/factory.js';
 import type { ParseResult, ParseError } from './arkts.js';
 
@@ -91,8 +103,9 @@ export class ArkTsAstParser {
 
     // Collect loss entries from TS diagnostics
     const diagnostics: ParserDiagnostic[] = [];
-    if (sourceFile.parseDiagnostics && sourceFile.parseDiagnostics.length > 0) {
-      for (const diag of sourceFile.parseDiagnostics) {
+    const syntacticDiags = (sourceFile as unknown as { parseDiagnostics?: ts.DiagnosticWithLocation[] }).parseDiagnostics;
+    if (syntacticDiags && syntacticDiags.length > 0) {
+      for (const diag of syntacticDiags) {
         const message = diag.messageText instanceof Array
           ? diag.messageText.map((d) => d.messageText).join('; ')
           : String(diag.messageText);
@@ -242,7 +255,7 @@ export class ArkTsAstParser {
   }
 
   private parseComponent(node: ts.ClassDeclaration, sourceFile: ts.SourceFile, filePath: string, origin: 'original' | 'preprocessed' = 'preprocessed'): ComponentIR {
-    const name = node.name.text;
+    const name = node.name?.text ?? 'Anonymous';
     const locals: LocalIR[] = [];
     const params: ParamIR[] = [];
     const builders: BuilderIR[] = [];
@@ -289,7 +302,10 @@ export class ArkTsAstParser {
       buildBody = fragment([]);
     }
 
-    return component(name, buildBody, { params, locals, events, styles, builders, sourcePath: filePath, sourceLocation: this.getSourceLocation(node, sourceFile, filePath, origin), isExported, decorators: decoratorNames });
+    // Parse WebUI decorators: @WebUI, @Action, @Island
+    const webui = this.parseWebuiDecorators(node, sourceFile);
+
+    return component(name, buildBody, { params, locals, events, styles, builders, sourcePath: filePath, sourceLocation: this.getSourceLocation(node, sourceFile, filePath, origin), isExported, decorators: decoratorNames, webui });
   }
 
   private parsePropertyDeclaration(
@@ -373,6 +389,137 @@ export class ArkTsAstParser {
       if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)) return expr.expression.text === name;
       return false;
     }) as ts.Decorator | undefined;
+  }
+
+  private parseWebuiDecorators(node: ts.ClassDeclaration, sourceFile: ts.SourceFile): WebUIMetadata | undefined {
+    const classDecorators = ts.canHaveDecorators(node) ? ts.getDecorators(node) : undefined;
+    if (!classDecorators) return undefined;
+
+    let identity: ComponentIdentity | undefined;
+    let renderMode: RenderMode | undefined;
+    const actions: ActionDescriptor[] = [];
+    let island: IslandDescriptor | undefined;
+
+    for (const d of classDecorators) {
+      const expr = ts.isDecorator(d) ? d.expression : d;
+      if (!ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression)) continue;
+
+      const decoratorName = expr.expression.text;
+
+      if (decoratorName === 'WebUI') {
+        // @WebUI({ renderMode: 'serverDriven', identity: { componentId: '...', stableName: '...' } })
+        const configArg = expr.arguments[0];
+        if (configArg && ts.isObjectLiteralExpression(configArg)) {
+          for (const prop of configArg.properties) {
+            if (!ts.isPropertyAssignment(prop)) continue;
+            const propName = prop.name.getText(sourceFile);
+
+            if (propName === 'renderMode' && ts.isStringLiteral(prop.initializer)) {
+              renderMode = prop.initializer.text as RenderMode;
+            }
+
+            if (propName === 'identity' && ts.isObjectLiteralExpression(prop.initializer)) {
+              identity = this.parseIdentityObject(prop.initializer, sourceFile);
+            }
+          }
+        }
+      }
+
+      if (decoratorName === 'Action') {
+        // @Action('actionName', { event?: 'onClick', payloadHint?: '...', sessionPolicy?: 'required', idempotency?: 'optional' })
+        const actionName = expr.arguments[0];
+        if (actionName && ts.isStringLiteral(actionName)) {
+          let actionEvent: string | undefined;
+          let actionPayloadHint: string | undefined;
+          let actionPermissionHint: string | undefined;
+          let actionSessionPolicy: ActionDescriptor['sessionPolicy'];
+          let actionIdempotency: ActionDescriptor['idempotency'];
+          const optsArg = expr.arguments[1];
+          if (optsArg && ts.isObjectLiteralExpression(optsArg)) {
+            for (const prop of optsArg.properties) {
+              if (!ts.isPropertyAssignment(prop)) continue;
+              const propName = prop.name.getText(sourceFile);
+              if (propName === 'event' && ts.isStringLiteral(prop.initializer)) {
+                actionEvent = prop.initializer.text;
+              }
+              if (propName === 'payloadHint' && ts.isStringLiteral(prop.initializer)) {
+                actionPayloadHint = prop.initializer.text;
+              }
+              if (propName === 'permissionHint' && ts.isStringLiteral(prop.initializer)) {
+                actionPermissionHint = prop.initializer.text;
+              }
+              if (propName === 'sessionPolicy' && ts.isStringLiteral(prop.initializer)) {
+                actionSessionPolicy = prop.initializer.text as ActionDescriptor['sessionPolicy'];
+              }
+              if (propName === 'idempotency' && ts.isStringLiteral(prop.initializer)) {
+                actionIdempotency = prop.initializer.text as ActionDescriptor['idempotency'];
+              }
+            }
+          }
+          actions.push(actionDescriptor(actionName.text, {
+            event: actionEvent,
+            payloadHint: actionPayloadHint,
+            permissionHint: actionPermissionHint,
+            sessionPolicy: actionSessionPolicy,
+            idempotency: actionIdempotency,
+          }));
+        }
+      }
+
+      if (decoratorName === 'Island') {
+        // @Island({ islandId?: '...', resumeKey?: '...', activation?: 'visible' })
+        const configArg = expr.arguments[0];
+        if (configArg && ts.isObjectLiteralExpression(configArg)) {
+          island = this.parseIslandObject(configArg, sourceFile);
+        }
+      }
+    }
+
+    if (!identity && !renderMode && actions.length === 0 && !island) {
+      return undefined;
+    }
+
+    return webuiMetadata({ identity, renderMode, actions: actions.length > 0 ? actions : undefined, island });
+  }
+
+  private parseIdentityObject(obj: ts.ObjectLiteralExpression, sourceFile: ts.SourceFile): ComponentIdentity {
+    let componentId: string | undefined;
+    let stableName: string | undefined;
+    let sourceKey: string | undefined;
+    for (const prop of obj.properties) {
+      if (!ts.isPropertyAssignment(prop)) continue;
+      const propName = prop.name.getText(sourceFile);
+      if (propName === 'componentId' && ts.isStringLiteral(prop.initializer)) {
+        componentId = prop.initializer.text;
+      }
+      if (propName === 'stableName' && ts.isStringLiteral(prop.initializer)) {
+        stableName = prop.initializer.text;
+      }
+      if (propName === 'sourceKey' && ts.isStringLiteral(prop.initializer)) {
+        sourceKey = prop.initializer.text;
+      }
+    }
+    return componentIdentity({ componentId, stableName, sourceKey });
+  }
+
+  private parseIslandObject(obj: ts.ObjectLiteralExpression, sourceFile: ts.SourceFile): IslandDescriptor {
+    let islandId: string | undefined;
+    let resumeKey: string | undefined;
+    let activation: IslandDescriptor['activation'];
+    for (const prop of obj.properties) {
+      if (!ts.isPropertyAssignment(prop)) continue;
+      const propName = prop.name.getText(sourceFile);
+      if (propName === 'islandId' && ts.isStringLiteral(prop.initializer)) {
+        islandId = prop.initializer.text;
+      }
+      if (propName === 'resumeKey' && ts.isStringLiteral(prop.initializer)) {
+        resumeKey = prop.initializer.text;
+      }
+      if (propName === 'activation' && ts.isStringLiteral(prop.initializer)) {
+        activation = prop.initializer.text as IslandDescriptor['activation'];
+      }
+    }
+    return islandDescriptor({ islandId, resumeKey, activation });
   }
 
   private parseBuilderMethod(node: ts.MethodDeclaration, sourceFile: ts.SourceFile): BuilderIR {
@@ -465,8 +612,8 @@ export class ArkTsAstParser {
         const componentName = this.getComponentName(callExpr, sourceFile);
 
         // Check if next statement is a Block (component body)
-        if (componentName && i + 1 < stmts.length && ts.isBlock(stmts[i + 1])) {
-          const bodyBlock = stmts[i + 1] as ts.Block;
+        if (componentName && i + 1 < stmts.length && ts.isBlock(stmts[i + 1]!)) {
+          const bodyBlock = stmts[i + 1]! as ts.Block;
           i += 2; // consume both the call and the block
 
           // Collect trailing modifier chain statements
@@ -493,13 +640,14 @@ export class ArkTsAstParser {
           const bodyChildren: NodeIR[] = this.parseBodyStatements(bodyBlock.statements, sourceFile);
 
           const args = this.parseCallArgs(callExpr, sourceFile);
-          const modifiers = trailingModifiers.map((m) => modifier(m.name, m.args));
+          const { regularModifiers, webui } = this.extractWebuiFromModifiers(trailingModifiers);
+          const modifiers = regularModifiers.map((m) => modifier(m.name, m.args));
 
           if (NATIVE_COMPONENTS.has(componentName)) {
-            children.push(element(componentName, { args, modifiers, children: bodyChildren }));
+            children.push(element(componentName, { args, modifiers, children: bodyChildren, webui }));
           } else {
             const props = this.parseCallProps(callExpr, sourceFile);
-            children.push(componentCall(componentName, { props, modifiers, children: bodyChildren }));
+            children.push(componentCall(componentName, { props, modifiers, children: bodyChildren, webui }));
           }
           continue;
         }
@@ -511,8 +659,8 @@ export class ArkTsAstParser {
         const componentName = stmt.expression.text;
 
         // Skip JS/TS keywords that have their own statement forms
-        if (!this.isStatementKeyword(componentName) && i + 1 < stmts.length && ts.isBlock(stmts[i + 1])) {
-          const bodyBlock = stmts[i + 1] as ts.Block;
+        if (!this.isStatementKeyword(componentName) && i + 1 < stmts.length && ts.isBlock(stmts[i + 1]!)) {
+          const bodyBlock = stmts[i + 1]! as ts.Block;
           i += 2;
 
           // Collect trailing modifier chain statements
@@ -534,12 +682,13 @@ export class ArkTsAstParser {
           }
 
           const bodyChildren: NodeIR[] = this.parseBodyStatements(bodyBlock.statements, sourceFile);
-          const modifiers = trailingModifiers.map((m) => modifier(m.name, m.args));
+          const { regularModifiers, webui } = this.extractWebuiFromModifiers(trailingModifiers);
+          const modifiers = regularModifiers.map((m) => modifier(m.name, m.args));
 
           if (NATIVE_COMPONENTS.has(componentName)) {
-            children.push(element(componentName, { args: [], modifiers, children: bodyChildren }));
+            children.push(element(componentName, { args: [], modifiers, children: bodyChildren, webui }));
           } else {
-            children.push(componentCall(componentName, { props: [], modifiers, children: bodyChildren }));
+            children.push(componentCall(componentName, { props: [], modifiers, children: bodyChildren, webui }));
           }
           continue;
         }
@@ -558,7 +707,7 @@ export class ArkTsAstParser {
   private parseBodyStatements(stmts: readonly ts.Statement[], sourceFile: ts.SourceFile): NodeIR[] {
     const result = this.parseStatements(stmts, sourceFile);
     if (result.kind === 'fragment') {
-      return result.children;
+      return [...result.children];
     }
     return [result];
   }
@@ -681,12 +830,13 @@ export class ArkTsAstParser {
     sourceFile: ts.SourceFile
   ): NodeIR {
     const args = this.parseCallArgs(callExpr, sourceFile);
-    const modifiers = modifierCalls.map((m) => modifier(m.name, m.args));
+    const { regularModifiers, webui } = this.extractWebuiFromModifiers(modifierCalls);
+    const modifiers = regularModifiers.map((m) => modifier(m.name, m.args));
 
     // Check if the call has a callback body (arrow function as last arg → children)
     const children = this.extractChildrenFromCall(callExpr, sourceFile);
 
-    return element(name, { args, modifiers, children });
+    return element(name, { args, modifiers, children, webui });
   }
 
   private parseComponentCallNode(
@@ -696,10 +846,109 @@ export class ArkTsAstParser {
     sourceFile: ts.SourceFile
   ): NodeIR {
     const props = this.parseCallProps(callExpr, sourceFile);
-    const modifiers = modifierCalls.map((m) => modifier(m.name, m.args));
+    const { regularModifiers, webui } = this.extractWebuiFromModifiers(modifierCalls);
+    const modifiers = regularModifiers.map((m) => modifier(m.name, m.args));
     const children = this.extractChildrenFromCall(callExpr, sourceFile);
 
-    return componentCall(name, { props, modifiers, children });
+    return componentCall(name, { props, modifiers, children, webui });
+  }
+
+  private extractWebuiFromModifiers(
+    modifierCalls: Array<{ name: string; args: ExprIR[] }>
+  ): { regularModifiers: Array<{ name: string; args: ExprIR[] }>; webui?: WebUIMetadata } {
+    const regularModifiers: Array<{ name: string; args: ExprIR[] }> = [];
+    let identity: NodeIdentity | undefined;
+    const actions: ActionDescriptor[] = [];
+    let island: IslandDescriptor | undefined;
+
+    for (const m of modifierCalls) {
+      if (m.name === 'webui') {
+        // .webui({ nodeId: '...', key: '...', sourceKey: '...' })
+        const opts = m.args[0];
+        if (opts && opts.kind === 'object') {
+          let nodeId: string | undefined;
+          let nodeKey: string | undefined;
+          let sourceKey: string | undefined;
+          for (const p of opts.properties) {
+            if (p.key === 'nodeId' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+              nodeId = p.value.value;
+            }
+            if (p.key === 'key' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+              nodeKey = p.value.value;
+            }
+            if (p.key === 'sourceKey' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+              sourceKey = p.value.value;
+            }
+          }
+          identity = nodeIdentity({ nodeId, key: nodeKey, sourceKey });
+        }
+      } else if (m.name === 'action') {
+        // .action('actionName', { event?: '...', sessionPolicy?: '...' })
+        const nameArg = m.args[0];
+        if (nameArg && nameArg.kind === 'literal' && typeof nameArg.value === 'string') {
+          let actionEvent: string | undefined;
+          let actionPayloadHint: string | undefined;
+          let actionPermissionHint: string | undefined;
+          let actionSessionPolicy: ActionDescriptor['sessionPolicy'];
+          let actionIdempotency: ActionDescriptor['idempotency'];
+          const opts = m.args[1];
+          if (opts && opts.kind === 'object') {
+            for (const p of opts.properties) {
+              if (p.key === 'event' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+                actionEvent = p.value.value;
+              }
+              if (p.key === 'payloadHint' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+                actionPayloadHint = p.value.value;
+              }
+              if (p.key === 'sessionPolicy' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+                actionSessionPolicy = p.value.value as ActionDescriptor['sessionPolicy'];
+              }
+              if (p.key === 'idempotency' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+                actionIdempotency = p.value.value as ActionDescriptor['idempotency'];
+              }
+            }
+          }
+          actions.push(actionDescriptor(nameArg.value, {
+            event: actionEvent,
+            payloadHint: actionPayloadHint,
+            permissionHint: actionPermissionHint,
+            sessionPolicy: actionSessionPolicy,
+            idempotency: actionIdempotency,
+          }));
+        }
+      } else if (m.name === 'island') {
+        // .island({ islandId?: '...', resumeKey?: '...', activation?: '...' })
+        const opts = m.args[0];
+        if (opts && opts.kind === 'object') {
+          let islandId: string | undefined;
+          let resumeKey: string | undefined;
+          let activation: IslandDescriptor['activation'];
+          for (const p of opts.properties) {
+            if (p.key === 'islandId' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+              islandId = p.value.value;
+            }
+            if (p.key === 'resumeKey' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+              resumeKey = p.value.value;
+            }
+            if (p.key === 'activation' && p.value.kind === 'literal' && typeof p.value.value === 'string') {
+              activation = p.value.value as IslandDescriptor['activation'];
+            }
+          }
+          island = islandDescriptor({ islandId, resumeKey, activation });
+        }
+      } else {
+        regularModifiers.push(m);
+      }
+    }
+
+    if (!identity && actions.length === 0 && !island) {
+      return { regularModifiers };
+    }
+
+    return {
+      regularModifiers,
+      webui: webuiMetadata({ identity, actions: actions.length > 0 ? actions : undefined, island }),
+    };
   }
 
   private parseCallArgs(callExpr: ts.CallExpression, sourceFile: ts.SourceFile): ArgIR[] {
@@ -712,16 +961,16 @@ export class ArkTsAstParser {
     return result;
   }
 
-  private parseCallProps(callExpr: ts.CallExpression, sourceFile: ts.SourceFile): Array<{ key: string; value: ExprIR }> {
-    const props: Array<{ key: string; value: ExprIR }> = [];
+  private parseCallProps(callExpr: ts.CallExpression, sourceFile: ts.SourceFile): PropIR[] {
+    const props: PropIR[] = [];
     for (const arg of callExpr.arguments) {
       if (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg)) continue;
       if (ts.isObjectLiteralExpression(arg)) {
-        for (const prop of arg.properties) {
-          if (ts.isPropertyAssignment(prop)) {
-            const key = prop.name.getText(sourceFile);
-            const value = this.parseExpr(prop.initializer, sourceFile);
-            props.push({ key, value });
+        for (const p of arg.properties) {
+          if (ts.isPropertyAssignment(p)) {
+            const name = p.name.getText(sourceFile);
+            const value = this.parseExpr(p.initializer, sourceFile);
+            props.push(prop(name, value));
           }
         }
       }
@@ -794,7 +1043,7 @@ export class ArkTsAstParser {
 
     const body = ts.isBlock(stmt.statement)
       ? this.parseStatementBlock(stmt.statement, sourceFile)
-      : this.parseUiExpression(stmt.statement as ts.Expression, sourceFile);
+      : this.parseUiExpression(stmt.statement as unknown as ts.Expression, sourceFile);
 
     return forEach(listExpr, body, { itemName });
   }
@@ -808,7 +1057,7 @@ export class ArkTsAstParser {
       const body = current.thenStatement
         ? (ts.isBlock(current.thenStatement)
           ? this.parseStatementBlock(current.thenStatement, sourceFile)
-          : this.parseUiExpression(current.thenStatement as ts.Expression, sourceFile))
+          : this.parseUiExpression(current.thenStatement as unknown as ts.Expression, sourceFile))
         : fragment([]);
       branches.push(ifBranch(condition, body));
 
@@ -823,7 +1072,7 @@ export class ArkTsAstParser {
     if (current?.elseStatement && !ts.isIfStatement(current.elseStatement)) {
       elseBranch = ts.isBlock(current.elseStatement)
         ? this.parseStatementBlock(current.elseStatement, sourceFile)
-        : this.parseUiExpression(current.elseStatement as ts.Expression, sourceFile);
+        : this.parseUiExpression(current.elseStatement as unknown as ts.Expression, sourceFile);
     }
 
     return ifStatement(branches, elseBranch);

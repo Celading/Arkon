@@ -1,4 +1,4 @@
-import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ComponentCallIR, BuilderCallIR, ForEachIR, IfIR, BuilderIR } from '../ir/types.js';
+import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ComponentCallIR, BuilderCallIR, ForEachIR, IfIR, BuilderIR, WebUIMetadata } from '../ir/types.js';
 import { isStyleModifier, isEventModifier } from '../ir/types.js';
 import { globals, resolveGlobal } from '../ir/globals.js';
 
@@ -56,7 +56,19 @@ export class ReactBackend {
       }
     }
 
-    const body = this.renderNode(component.build, 1);
+    let body = this.renderNode(component.build, 1);
+
+    // Inject component-level WebUI metadata into the root element
+    if (component.webui) {
+      const compWebuiProps = this.renderWebuiProps(component.webui);
+      if (compWebuiProps.length > 0) {
+        const tagEnd = body.indexOf('>');
+        if (tagEnd !== -1) {
+          body = body.slice(0, tagEnd) + ' ' + compWebuiProps.join('') + body.slice(tagEnd);
+        }
+      }
+    }
+
     const imports = this.generateImports();
 
     return `${imports}
@@ -195,7 +207,7 @@ ${body}
         if (i < node.args.length && node.args[i]) {
           value = this.evalExpr(node.args[i]);
         } else if (param.defaultValue !== undefined && param.defaultValue !== null) {
-          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as unknown as Record<string, unknown>)
             ? this.evalExpr(param.defaultValue as ExprIR)
             : this.parseLiteral(param.defaultValue);
         }
@@ -223,7 +235,7 @@ ${body}
     const props: string[] = [];
     for (const prop of node.props) {
       const value = this.exprToCode(prop.value);
-      props.push(`${prop.key}={${value}}`);
+      props.push(`${prop.name}={${value}}`);
     }
 
     const propsStr = props.length > 0 ? ' ' + props.join(' ') : '';
@@ -247,7 +259,7 @@ ${body}
 
     for (const param of comp.params) {
       if (param.defaultValue !== undefined && param.defaultValue !== null) {
-        const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+        const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as unknown as Record<string, unknown>)
           ? this.evalExpr(param.defaultValue as ExprIR)
           : this.parseLiteral(param.defaultValue);
         this.componentParams.set(param.name, defaultVal);
@@ -257,8 +269,8 @@ ${body}
 
     for (const prop of call.props) {
       const value = this.evalExpr(prop.value);
-      this.componentParams.set(prop.key, value);
-      this.componentLocals.set(prop.key, value);
+      this.componentParams.set(prop.name, value);
+      this.componentLocals.set(prop.name, value);
     }
 
     for (const builder of comp.builders) {
@@ -297,6 +309,11 @@ ${body}
         .map(([k, v]) => `${k}: ${this.formatStyleValue(v)}`)
         .join(', ');
       props.push(`style={{ ${styleStr} }}`);
+    }
+
+    // Emit data-arkon-* props for WebUI metadata
+    if (element.webui) {
+      props.push(...this.renderWebuiProps(element.webui));
     }
 
     if (props.length === 0) {
@@ -623,7 +640,7 @@ ${body}
     }
 
     if (objName === 'Style') {
-      return (globals.Style as Record<string, unknown>)[expr.property];
+      return (globals.Style as unknown as Record<string, unknown>)[expr.property];
     }
 
     if (objName === 'Color') {
@@ -632,7 +649,7 @@ ${body}
 
     const obj = this.evalExpr(expr.object);
     if (typeof obj === 'object' && obj !== null && expr.property in obj) {
-      return (obj as Record<string, unknown>)[expr.property];
+      return (obj as unknown as Record<string, unknown>)[expr.property];
     }
     return `${String(obj)}.${expr.property}`;
   }
@@ -721,7 +738,7 @@ ${body}
 
   private cssShadow(value: unknown): string {
     if (typeof value === 'object' && value !== null) {
-      const obj = value as Record<string, unknown>;
+      const obj = value as unknown as Record<string, unknown>;
       const x = obj['dx'] ?? 0;
       const y = obj['dy'] ?? 0;
       const blur = obj['radius'] ?? 0;
@@ -729,5 +746,55 @@ ${body}
       return `${x}px ${y}px ${blur}px ${color}`;
     }
     return String(value);
+  }
+
+  private renderWebuiProps(webui: WebUIMetadata): string[] {
+    const props: string[] = [];
+
+    if (webui.identity) {
+      if ('componentId' in webui.identity && webui.identity.componentId) {
+        props.push(`data-arkon-component-id="${webui.identity.componentId}"`);
+      }
+      if ('stableName' in webui.identity && webui.identity.stableName) {
+        props.push(`data-arkon-stable-name="${webui.identity.stableName}"`);
+      }
+      if ('sourceKey' in webui.identity && webui.identity.sourceKey) {
+        props.push(`data-arkon-source-key="${webui.identity.sourceKey}"`);
+      }
+      if ('nodeId' in webui.identity && webui.identity.nodeId) {
+        props.push(`data-arkon-node-id="${webui.identity.nodeId}"`);
+      }
+      if ('key' in webui.identity && webui.identity.key) {
+        props.push(`data-arkon-key="${webui.identity.key}"`);
+      }
+    }
+
+    if (webui.renderMode) {
+      props.push(`data-arkon-render-mode="${webui.renderMode}"`);
+    }
+
+    if (webui.actions && webui.actions.length > 0) {
+      const actionNames = webui.actions.map(a => a.name).join(',');
+      props.push(`data-arkon-actions="${actionNames}"`);
+      for (const action of webui.actions) {
+        if (action.event) {
+          props.push(`data-arkon-action-${action.name}-event="${action.event}"`);
+        }
+      }
+    }
+
+    if (webui.island) {
+      if (webui.island.islandId) {
+        props.push(`data-arkon-island-id="${webui.island.islandId}"`);
+      }
+      if (webui.island.resumeKey) {
+        props.push(`data-arkon-resume-key="${webui.island.resumeKey}"`);
+      }
+      if (webui.island.activation) {
+        props.push(`data-arkon-activation="${webui.island.activation}"`);
+      }
+    }
+
+    return props;
   }
 }

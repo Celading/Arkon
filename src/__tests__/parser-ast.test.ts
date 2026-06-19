@@ -1,4 +1,4 @@
-import { ArkTsAstParser } from '../parser/arkts-ast';
+import { ArkTsAstParser } from '../parser/arkts-ast.js';
 
 describe('ArkTsAstParser', () => {
   const parser = new ArkTsAstParser();
@@ -171,8 +171,8 @@ export struct Child {
 
     expect(result.errors).toHaveLength(0);
     expect(result.components).toHaveLength(2);
-    expect(result.components.map((c) => c.name)).toContain('Parent');
-    expect(result.components.map((c) => c.name)).toContain('Child');
+    expect(result.components.map((c: { name: string }) => c.name)).toContain('Parent');
+    expect(result.components.map((c: { name: string }) => c.name)).toContain('Child');
   });
 
   test('parses @Event decorator', () => {
@@ -456,6 +456,196 @@ export struct Paren {
       expect(braceBuild.args).toHaveLength(parenBuild.args.length);
       expect(braceBuild.children).toHaveLength(parenBuild.children.length);
       expect(braceBuild.modifiers).toHaveLength(parenBuild.modifiers.length);
+    }
+  });
+
+  // ─── P14: WebUI decorator parsing ───
+
+  test('parses @WebUI decorator with renderMode', () => {
+    const source = `
+@ComponentV2
+@WebUI({ renderMode: 'serverDriven' })
+export struct Dashboard {
+  @Local count: number = 0
+
+  build() {
+    Column() {
+      Text('Hello')
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'Dashboard.ats');
+    expect(result.errors).toHaveLength(0);
+    expect(result.components).toHaveLength(1);
+    const comp = result.components[0]!;
+    expect(comp.webui).toBeDefined();
+    expect(comp.webui?.renderMode).toBe('serverDriven');
+  });
+
+  test('parses @WebUI decorator with identity', () => {
+    const source = `
+@ComponentV2
+@WebUI({ renderMode: 'island', identity: { componentId: 'dash-1', stableName: 'Dashboard' } })
+export struct Dashboard {
+  build() {
+    Column() { Text('Hi') }
+  }
+}
+`;
+    const result = parser.parse(source, 'Dashboard.ats');
+    expect(result.errors).toHaveLength(0);
+    const comp = result.components[0]!;
+    expect(comp.webui?.renderMode).toBe('island');
+    expect(comp.webui?.identity).toBeDefined();
+    if (comp.webui?.identity && 'componentId' in comp.webui.identity) {
+      expect(comp.webui.identity.componentId).toBe('dash-1');
+      expect(comp.webui.identity.stableName).toBe('Dashboard');
+    }
+  });
+
+  test('parses @Action decorator', () => {
+    const source = `
+@ComponentV2
+@Action('submit', { event: 'onClick', sessionPolicy: 'required' })
+@Action('cancel', { event: 'onClick', idempotency: 'optional' })
+export struct FormComp {
+  build() {
+    Column() { Text('Form') }
+  }
+}
+`;
+    const result = parser.parse(source, 'FormComp.ats');
+    expect(result.errors).toHaveLength(0);
+    const comp = result.components[0]!;
+    expect(comp.webui).toBeDefined();
+    expect(comp.webui?.actions).toHaveLength(2);
+    expect(comp.webui?.actions?.[0]?.name).toBe('submit');
+    expect(comp.webui?.actions?.[0]?.event).toBe('onClick');
+    expect(comp.webui?.actions?.[0]?.sessionPolicy).toBe('required');
+    expect(comp.webui?.actions?.[1]?.name).toBe('cancel');
+    expect(comp.webui?.actions?.[1]?.idempotency).toBe('optional');
+  });
+
+  test('parses @Island decorator', () => {
+    const source = `
+@ComponentV2
+@Island({ islandId: 'main-island', activation: 'visible' })
+export struct IslandComp {
+  build() {
+    Column() { Text('Island') }
+  }
+}
+`;
+    const result = parser.parse(source, 'IslandComp.ats');
+    expect(result.errors).toHaveLength(0);
+    const comp = result.components[0]!;
+    expect(comp.webui?.island).toBeDefined();
+    expect(comp.webui?.island?.islandId).toBe('main-island');
+    expect(comp.webui?.island?.activation).toBe('visible');
+  });
+
+  test('parses .webui() modifier on element', () => {
+    const source = `
+@ComponentV2
+export struct NodeWebui {
+  build() {
+    Column() {
+      Text('Hello')
+    }.webui({ nodeId: 'col-1', key: 'main', sourceKey: 'line:10' })
+  }
+}
+`;
+    const result = parser.parse(source, 'NodeWebui.ats');
+    expect(result.errors).toHaveLength(0);
+    const comp = result.components[0]!;
+    expect(comp.build.kind).toBe('element');
+    if (comp.build.kind === 'element') {
+      expect(comp.build.webui).toBeDefined();
+      expect(comp.build.webui?.identity).toBeDefined();
+      if (comp.build.webui?.identity && 'nodeId' in comp.build.webui.identity) {
+        expect(comp.build.webui.identity.nodeId).toBe('col-1');
+        expect(comp.build.webui.identity.key).toBe('main');
+        expect(comp.build.webui.identity.sourceKey).toBe('line:10');
+      }
+    }
+  });
+
+  test('parses .action() modifier on element', () => {
+    const source = `
+@ComponentV2
+export struct ActionMod {
+  build() {
+    Button('Click')
+      .action('submit', { event: 'onClick', sessionPolicy: 'required' })
+  }
+}
+`;
+    const result = parser.parse(source, 'ActionMod.ats');
+    expect(result.errors).toHaveLength(0);
+    const comp = result.components[0]!;
+    expect(comp.build.kind).toBe('element');
+    if (comp.build.kind === 'element') {
+      expect(comp.build.webui).toBeDefined();
+      expect(comp.build.webui?.actions).toHaveLength(1);
+      expect(comp.build.webui?.actions?.[0]?.name).toBe('submit');
+      expect(comp.build.webui?.actions?.[0]?.event).toBe('onClick');
+      expect(comp.build.webui?.actions?.[0]?.sessionPolicy).toBe('required');
+    }
+  });
+
+  test('parses .island() modifier on element', () => {
+    const source = `
+@ComponentV2
+export struct IslandMod {
+  build() {
+    Row() {
+      Text('Content')
+    }.island({ islandId: 'row-island', activation: 'interaction' })
+  }
+}
+`;
+    const result = parser.parse(source, 'IslandMod.ats');
+    expect(result.errors).toHaveLength(0);
+    const comp = result.components[0]!;
+    expect(comp.build.kind).toBe('element');
+    if (comp.build.kind === 'element') {
+      expect(comp.build.webui?.island).toBeDefined();
+      expect(comp.build.webui?.island?.islandId).toBe('row-island');
+      expect(comp.build.webui?.island?.activation).toBe('interaction');
+    }
+  });
+
+  test('combines @WebUI decorator with .action() modifier', () => {
+    const source = `
+@ComponentV2
+@WebUI({ renderMode: 'serverDriven', identity: { componentId: 'form-1' } })
+@Action('save', { event: 'onClick' })
+export struct CombinedComp {
+  build() {
+    Column() {
+      Button('Save')
+        .action('submit', { event: 'onClick' })
+    }
+  }
+}
+`;
+    const result = parser.parse(source, 'CombinedComp.ats');
+    expect(result.errors).toHaveLength(0);
+    const comp = result.components[0]!;
+    // Component-level webui from decorators
+    expect(comp.webui?.renderMode).toBe('serverDriven');
+    expect(comp.webui?.actions).toHaveLength(1);
+    expect(comp.webui?.actions?.[0]?.name).toBe('save');
+    // Node-level webui from .action() modifier
+    expect(comp.build.kind).toBe('element');
+    if (comp.build.kind === 'element') {
+      expect(comp.build.children).toHaveLength(1);
+      const btn = comp.build.children[0]!;
+      if (btn.kind === 'element') {
+        expect(btn.webui?.actions).toHaveLength(1);
+        expect(btn.webui?.actions?.[0]?.name).toBe('submit');
+      }
     }
   });
 });

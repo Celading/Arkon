@@ -1,4 +1,4 @@
-import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ComponentCallIR, BuilderCallIR, ForEachIR, IfIR, BuilderIR } from '../ir/types.js';
+import type { ComponentIR, NodeIR, ElementIR, TextIR, ModifierIR, ExprIR, ComponentCallIR, BuilderCallIR, ForEachIR, IfIR, BuilderIR, WebUIMetadata } from '../ir/types.js';
 import { isStyleModifier, isEventModifier } from '../ir/types.js';
 import { globals, resolveGlobal } from '../ir/globals.js';
 
@@ -52,7 +52,21 @@ export class HtmlBackend {
     }
     
     const body = this.renderNode(component.build, 1);
-    return this.pageShell(component.name, body);
+
+    // Inject component-level WebUI metadata into the root element
+    let finalBody = body;
+    if (component.webui) {
+      const compWebuiAttrs = this.renderWebuiAttrs(component.webui);
+      if (compWebuiAttrs.length > 0) {
+        // Find the first opening tag and inject component-level data-arkon-* attributes
+        const tagEnd = finalBody.indexOf('>');
+        if (tagEnd !== -1) {
+          finalBody = finalBody.slice(0, tagEnd) + ' ' + compWebuiAttrs.join('') + finalBody.slice(tagEnd);
+        }
+      }
+    }
+
+    return this.pageShell(component.name, finalBody);
   }
 
   private renderNode(node: NodeIR, depth: number): string {
@@ -404,7 +418,7 @@ export class HtmlBackend {
 
     for (const param of comp.params) {
         if (param.defaultValue !== undefined && param.defaultValue !== null) {
-          const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+          const defaultVal = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as unknown as Record<string, unknown>)
             ? this.evalExpr(param.defaultValue as ExprIR)
             : this.parseLiteral(param.defaultValue);
           this.componentParams.set(param.name, defaultVal);
@@ -414,8 +428,8 @@ export class HtmlBackend {
 
     for (const prop of call.props) {
       const value = this.evalExpr(prop.value);
-      this.componentParams.set(prop.key, value);
-      this.componentLocals.set(prop.key, value);
+      this.componentParams.set(prop.name, value);
+      this.componentLocals.set(prop.name, value);
     }
 
     for (const builder of comp.builders) {
@@ -442,7 +456,7 @@ export class HtmlBackend {
         if (i < node.args.length && node.args[i]) {
           value = this.evalExpr(node.args[i]);
         } else if (param.defaultValue !== undefined && param.defaultValue !== null) {
-          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as Record<string, unknown>)
+          value = typeof param.defaultValue === 'object' && 'kind' in (param.defaultValue as unknown as Record<string, unknown>)
             ? this.evalExpr(param.defaultValue as ExprIR)
             : this.parseLiteral(param.defaultValue);
         }
@@ -527,10 +541,11 @@ export class HtmlBackend {
     const classes = ['ark-node', `ark-${this.kebab(element.name)}`];
     const styles: Record<string, string> = this.baseStylesForElement(element);
     const events: string[] = [];
+    const dataAttrs: string[] = [];
 
     for (const mod of element.modifiers) {
       this.applyModifier(styles, classes, mod);
-      
+
       if (isEventModifier(mod.name)) {
         if (mod.name === 'onClick' && mod.args[0]) {
           const handlerCode = this.generateEventHandler(mod.args[0]);
@@ -541,12 +556,17 @@ export class HtmlBackend {
       }
     }
 
+    // Emit data-arkon-* attributes for WebUI metadata
+    if (element.webui) {
+      dataAttrs.push(...this.renderWebuiAttrs(element.webui));
+    }
+
     const classAttr = ` class="${this.escapeAttr(classes.join(' '))}"`;
     const styleAttr = Object.keys(styles).length > 0
       ? ` style="${this.escapeAttr(Object.entries(styles).map(([k, v]) => `${k}:${v}`).join(';'))}"`
       : '';
 
-    return classAttr + styleAttr + events.join('');
+    return classAttr + styleAttr + events.join('') + dataAttrs.join('');
   }
 
   private renderTextAttrs(text: TextIR): string {
@@ -667,7 +687,7 @@ export class HtmlBackend {
           break;
         case 'constraintSize':
           if (value && typeof value === 'object') {
-            const v = value as Record<string, unknown>;
+            const v = value as unknown as Record<string, unknown>;
             if (v['minWidth'] !== undefined) styles['min-width'] = this.cssLength(v['minWidth']);
             if (v['maxWidth'] !== undefined) styles['max-width'] = this.cssLength(v['maxWidth']);
             if (v['minHeight'] !== undefined) styles['min-height'] = this.cssLength(v['minHeight']);
@@ -677,7 +697,7 @@ export class HtmlBackend {
         case 'position':
           if (value && typeof value === 'object') {
             styles['position'] = 'absolute';
-            const v = value as Record<string, unknown>;
+            const v = value as unknown as Record<string, unknown>;
             if (v['x'] !== undefined) styles['left'] = this.cssLength(v['x']);
             if (v['y'] !== undefined) styles['top'] = this.cssLength(v['y']);
             if (v['left'] !== undefined) styles['left'] = this.cssLength(v['left']);
@@ -738,7 +758,7 @@ export class HtmlBackend {
           break;
         case 'constraintSize':
           if (value && typeof value === 'object') {
-            const v = value as Record<string, unknown>;
+            const v = value as unknown as Record<string, unknown>;
             if (v['minWidth'] !== undefined) styles['min-width'] = this.cssLength(v['minWidth']);
             if (v['maxWidth'] !== undefined) styles['max-width'] = this.cssLength(v['maxWidth']);
             if (v['minHeight'] !== undefined) styles['min-height'] = this.cssLength(v['minHeight']);
@@ -748,7 +768,7 @@ export class HtmlBackend {
         case 'position':
           if (value && typeof value === 'object') {
             styles['position'] = 'absolute';
-            const v = value as Record<string, unknown>;
+            const v = value as unknown as Record<string, unknown>;
             if (v['x'] !== undefined) styles['left'] = this.cssLength(v['x']);
             if (v['y'] !== undefined) styles['top'] = this.cssLength(v['y']);
             if (v['left'] !== undefined) styles['left'] = this.cssLength(v['left']);
@@ -931,7 +951,7 @@ export class HtmlBackend {
     }
     
     if (objName === 'Style') {
-      const styleValue = (globals.Style as Record<string, unknown>)[expr.property];
+      const styleValue = (globals.Style as unknown as Record<string, unknown>)[expr.property];
       if (typeof styleValue === 'function') {
         return styleValue;
       }
@@ -948,7 +968,7 @@ export class HtmlBackend {
     
     const obj = this.evalExpr(expr.object);
     if (typeof obj === 'object' && obj !== null && expr.property in obj) {
-      return (obj as Record<string, unknown>)[expr.property];
+      return (obj as unknown as Record<string, unknown>)[expr.property];
     }
     return `${String(obj)}.${expr.property}`;
   }
@@ -1082,7 +1102,7 @@ export class HtmlBackend {
       return this.cssLength(value);
     }
     if (typeof value === 'object' && value !== null) {
-      const v = value as Record<string, unknown>;
+      const v = value as unknown as Record<string, unknown>;
       const top = v['top'] ?? 0;
       const right = v['right'] ?? 0;
       const bottom = v['bottom'] ?? 0;
@@ -1095,7 +1115,7 @@ export class HtmlBackend {
   private cssRadius(value: unknown): string {
     if (value === undefined || value === null) return '';
     if (typeof value === 'object' && value !== null) {
-      const v = value as Record<string, unknown>;
+      const v = value as unknown as Record<string, unknown>;
       return [
         this.cssLength(v['topLeft'] ?? 0),
         this.cssLength(v['topRight'] ?? 0),
@@ -1167,6 +1187,56 @@ export class HtmlBackend {
 
   private escapeAttr(value: string): string {
     return this.escapeHtml(value).replace(/"/g, '&quot;');
+  }
+
+  private renderWebuiAttrs(webui: WebUIMetadata): string[] {
+    const attrs: string[] = [];
+
+    if (webui.identity) {
+      if ('componentId' in webui.identity && webui.identity.componentId) {
+        attrs.push(` data-arkon-component-id="${this.escapeAttr(webui.identity.componentId)}"`);
+      }
+      if ('stableName' in webui.identity && webui.identity.stableName) {
+        attrs.push(` data-arkon-stable-name="${this.escapeAttr(webui.identity.stableName)}"`);
+      }
+      if ('sourceKey' in webui.identity && webui.identity.sourceKey) {
+        attrs.push(` data-arkon-source-key="${this.escapeAttr(webui.identity.sourceKey)}"`);
+      }
+      if ('nodeId' in webui.identity && webui.identity.nodeId) {
+        attrs.push(` data-arkon-node-id="${this.escapeAttr(webui.identity.nodeId)}"`);
+      }
+      if ('key' in webui.identity && webui.identity.key) {
+        attrs.push(` data-arkon-key="${this.escapeAttr(webui.identity.key)}"`);
+      }
+    }
+
+    if (webui.renderMode) {
+      attrs.push(` data-arkon-render-mode="${this.escapeAttr(webui.renderMode)}"`);
+    }
+
+    if (webui.actions && webui.actions.length > 0) {
+      const actionNames = webui.actions.map(a => a.name).join(',');
+      attrs.push(` data-arkon-actions="${this.escapeAttr(actionNames)}"`);
+      for (const action of webui.actions) {
+        if (action.event) {
+          attrs.push(` data-arkon-action-${this.kebab(action.name)}-event="${this.escapeAttr(action.event)}"`);
+        }
+      }
+    }
+
+    if (webui.island) {
+      if (webui.island.islandId) {
+        attrs.push(` data-arkon-island-id="${this.escapeAttr(webui.island.islandId)}"`);
+      }
+      if (webui.island.resumeKey) {
+        attrs.push(` data-arkon-resume-key="${this.escapeAttr(webui.island.resumeKey)}"`);
+      }
+      if (webui.island.activation) {
+        attrs.push(` data-arkon-activation="${this.escapeAttr(webui.island.activation)}"`);
+      }
+    }
+
+    return attrs;
   }
 
   private indentLine(text: string, depth: number): string {

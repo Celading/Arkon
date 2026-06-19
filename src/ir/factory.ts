@@ -36,6 +36,13 @@ import type {
   BindingSummary,
   LossEntry,
   ProjectionPayload,
+  ComponentIdentity,
+  NodeIdentity,
+  RenderMode,
+  ActionDescriptor,
+  IslandDescriptor,
+  WebUIMetadata,
+  WebUIProjection,
 } from './types.js';
 
 export function component(
@@ -51,6 +58,7 @@ export function component(
     builders?: readonly BuilderIR[];
     isExported?: boolean;
     decorators?: readonly string[];
+    webui?: WebUIMetadata;
   }
 ): ComponentIR {
   return {
@@ -68,6 +76,7 @@ export function component(
       isExported: options?.isExported ?? false,
       decorators: options?.decorators ?? [],
     },
+    webui: options?.webui,
   };
 }
 
@@ -163,6 +172,7 @@ export function element(
     children?: readonly NodeIR[];
     modifiers?: readonly ModifierIR[];
     sourceLocation?: SourceLocation;
+    webui?: WebUIMetadata;
   }
 ): ElementIR {
   return {
@@ -172,6 +182,7 @@ export function element(
     children: options?.children ?? [],
     modifiers: options?.modifiers ?? [],
     sourceLocation: options?.sourceLocation,
+    webui: options?.webui,
   };
 }
 
@@ -208,6 +219,7 @@ export function componentCall(
     children?: readonly NodeIR[];
     modifiers?: readonly ModifierIR[];
     sourceLocation?: SourceLocation;
+    webui?: WebUIMetadata;
   }
 ): ComponentCallIR {
   return {
@@ -217,6 +229,7 @@ export function componentCall(
     children: options?.children ?? [],
     modifiers: options?.modifiers ?? [],
     sourceLocation: options?.sourceLocation,
+    webui: options?.webui,
   };
 }
 
@@ -440,6 +453,7 @@ export function projectionPayload(
     parserName: 'ArkTsAstParser' | 'ArkTsParser';
     preprocessed: boolean;
     lossReport?: LossEntry[];
+    renderMode?: RenderMode;
   }
 ): ProjectionPayload {
   return {
@@ -450,5 +464,144 @@ export function projectionPayload(
       name: options.parserName,
       preprocessed: options.preprocessed,
     },
+    webui: ir.webui ? webuiProjection(ir, { renderMode: options.renderMode }) : undefined,
+  };
+}
+
+// ─── WebUI IR Extension (P13) ───
+
+export function componentIdentity(options?: {
+  componentId?: string;
+  stableName?: string;
+  sourceKey?: string;
+}): ComponentIdentity {
+  return {
+    componentId: options?.componentId,
+    stableName: options?.stableName,
+    sourceKey: options?.sourceKey,
+  };
+}
+
+export function nodeIdentity(options?: {
+  nodeId?: string;
+  key?: string;
+  sourceKey?: string;
+}): NodeIdentity {
+  return {
+    nodeId: options?.nodeId,
+    key: options?.key,
+    sourceKey: options?.sourceKey,
+  };
+}
+
+export function actionDescriptor(
+  name: string,
+  options?: {
+    event?: string;
+    payloadHint?: string;
+    permissionHint?: string;
+    sessionPolicy?: 'required' | 'optional' | 'none';
+    idempotency?: 'required' | 'optional' | 'none';
+  }
+): ActionDescriptor {
+  return {
+    name,
+    event: options?.event,
+    payloadHint: options?.payloadHint,
+    permissionHint: options?.permissionHint,
+    sessionPolicy: options?.sessionPolicy,
+    idempotency: options?.idempotency,
+  };
+}
+
+export function islandDescriptor(options?: {
+  islandId?: string;
+  resumeKey?: string;
+  activation?: 'none' | 'visible' | 'interaction' | 'manual';
+}): IslandDescriptor {
+  return {
+    islandId: options?.islandId,
+    resumeKey: options?.resumeKey,
+    activation: options?.activation,
+  };
+}
+
+export function webuiMetadata(options?: {
+  identity?: ComponentIdentity;
+  renderMode?: RenderMode;
+  actions?: readonly ActionDescriptor[];
+  island?: IslandDescriptor;
+}): WebUIMetadata {
+  return {
+    identity: options?.identity,
+    renderMode: options?.renderMode,
+    actions: options?.actions,
+    island: options?.island,
+  };
+}
+
+export function webuiProjection(
+  ir: ComponentIR,
+  options?: {
+    renderMode?: RenderMode;
+  }
+): WebUIProjection {
+  const actions: ActionDescriptor[] = [];
+  const islands: IslandDescriptor[] = [];
+  const nodeIdentities: NodeIdentity[] = [];
+
+  // Collect from component-level webui metadata
+  if (ir.webui) {
+    if (ir.webui.identity) {
+      // Component identity is the projection's componentIdentity
+    }
+    if (ir.webui.actions) {
+      actions.push(...ir.webui.actions);
+    }
+    if (ir.webui.island) {
+      islands.push(ir.webui.island);
+    }
+  }
+
+  // Walk the build tree to collect node-level webui metadata
+  function walkNode(node: NodeIR): void {
+    if ('webui' in node && node.webui) {
+      if (node.webui.identity) {
+        nodeIdentities.push(node.webui.identity);
+      }
+      if (node.webui.actions) {
+        actions.push(...node.webui.actions);
+      }
+      if (node.webui.island) {
+        islands.push(node.webui.island);
+      }
+    }
+    // Recurse into children
+    if ('children' in node && Array.isArray((node as { children?: readonly NodeIR[] }).children)) {
+      for (const child of (node as { children: readonly NodeIR[] }).children) {
+        walkNode(child);
+      }
+    }
+    if ('body' in node && (node as { body?: NodeIR }).body) {
+      walkNode((node as { body: NodeIR }).body);
+    }
+    if ('branches' in node && Array.isArray((node as { branches?: readonly IfBranchIR[] }).branches)) {
+      for (const branch of (node as { branches: readonly IfBranchIR[] }).branches) {
+        walkNode(branch.body);
+      }
+    }
+    if ('elseBranch' in node && (node as { elseBranch?: NodeIR }).elseBranch) {
+      walkNode((node as { elseBranch: NodeIR }).elseBranch);
+    }
+  }
+
+  walkNode(ir.build);
+
+  return {
+    componentIdentity: ir.webui?.identity ?? { stableName: ir.name, sourceKey: ir.sourcePath },
+    renderMode: options?.renderMode ?? ir.webui?.renderMode,
+    nodeIdentities,
+    actionDescriptors: actions,
+    islandDescriptors: islands,
   };
 }

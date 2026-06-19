@@ -8,7 +8,7 @@ import { HtmlParser } from './parser/html.js';
 import { HtmlBackend } from './backend/html.js';
 import { ReactBackend } from './backend/react.js';
 import { VueBackend } from './backend/vue.js';
-import type { ComponentIR, NodeIR, ExprIR, ArgIR, ProjectionPayload } from './ir/types.js';
+import type { ComponentIR, NodeIR, ExprIR, ArgIR, ProjectionPayload, RenderMode } from './ir/types.js';
 
 export interface CompileOptions {
   entry: string;
@@ -16,6 +16,7 @@ export interface CompileOptions {
   out?: string;
   target?: 'html' | 'react' | 'vue';
   legacyParser?: boolean;
+  renderMode?: RenderMode;
 }
 
 export interface CompileResult {
@@ -142,6 +143,7 @@ export interface CompileBundleOptions {
   out?: string;
   target?: 'html' | 'react' | 'vue';
   legacyParser?: boolean;
+  renderMode?: RenderMode;
 }
 
 export interface CompileBundleResult {
