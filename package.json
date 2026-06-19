@@ -9,7 +9,7 @@
     "arkon": "bin/arkon.mjs"
   },
   "scripts": {
-    "build": "tsc && cp bin/arkon.mjs dist/bin/arkon.mjs 2>/dev/null || true",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "dev": "tsc --watch",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
@@ -25,7 +25,7 @@
     "react",
     "vue"
   ],
-  "author": "",
+  "author": "Cinyu <celading@qq.com>",
   "license": "MIT",
   "devDependencies": {
     "@types/jest": "^29.5.0",
@@ -38,7 +38,8 @@
     "node": ">=18.0.0"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE"
   ],
   "repository": {
     "type": "git",

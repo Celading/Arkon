@@ -21,7 +21,8 @@ npx tsx bin/arkon-cli.ts Button.ats -t react -o dist/Button.tsx
 
 ```bash
 npm install
-npm test          # 67 个测试全部通过
+npm test          # 142 个测试全部通过
+npm run typecheck # TypeScript strict check
 npm run build     # 编译 TypeScript
 ```
 
@@ -152,8 +153,10 @@ Card(title: string, content: string) {
 ```typescript
 import {
   compile,              // .ats → HTML
+  compileBundle,        // 多文件 / 多组件编译
   compileToReact,       // .ats → React
   compileToVue,         // .ats → Vue
+  ArkTsAstParser,       // 默认 AST 解析器
   ArkTsParser,          // .ats → IR
   HtmlBackend,          // IR → HTML
   ReactBackend,         // IR → React
@@ -162,6 +165,14 @@ import {
 ```
 
 详见 [API 文档](manual/md/api.md)。
+
+## 当前能力边界
+
+- 默认解析器是基于 TypeScript compiler API 的 `ArkTsAstParser`，旧正则解析器保留为 `legacyParser` 诊断回退。
+- 支持 HTML、React、Vue 三类输出目标，以及多文件 `compileBundle()` 编译。
+- WebUI metadata 已进入 IR 和后端输出，可通过 `data-arkon-*` 属性供 IgniteKit.WebUI 等运行时消费。
+- Arkon 只负责语法、IR、投影和目标代码生成；WebSocket、HTTP、SSR/LiveView runtime 不在当前包内。
+- 本项目是 ArkUI-inspired 编译器，不是 ArkUI、ArkUI-X、HarmonyOS 或 OpenHarmony 官方实现。
 
 ## 文档
 

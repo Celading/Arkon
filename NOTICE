@@ -1,0 +1,10 @@
+Arkon
+Copyright 2026 Cinyu
+
+Arkon is an ArkUI-inspired cross-UI compiler. It is not affiliated with,
+endorsed by, or a replacement for ArkUI, ArkUI-X, HarmonyOS, or OpenHarmony.
+
+Third-party runtime dependency:
+- node-html-parser, used for HTML parsing support.
+
+Development dependencies are listed in package.json and package-lock.json.
