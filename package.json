@@ -43,7 +43,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": ""
+    "url": "git@gitcode:cinyu/Arkon.git"
   },
   "dependencies": {
     "node-html-parser": "^7.1.0"
